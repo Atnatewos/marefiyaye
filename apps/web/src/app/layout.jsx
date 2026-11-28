@@ -8,46 +8,31 @@
 //  *   `app/(main)/layout.jsx` so the auth shell can render without app chrome.
 //  *
 //  *   Responsibilities:
-//  *     1. Load fonts once (Plus Jakarta Sans + Noto Sans Ethiopic)
+//  *     1. Load fonts once (Plus Jakarta Sans + Noto Sans Ethiopic + Arabic)
 //  *     2. Preload i18n dictionaries so every Server Component below can
 //  *        call the synchronous `getTranslator()` immediately
 //  *     3. Fetch current user + public config server-side (no client flash)
-//  *     4. Wire all four contexts (Config, I18n, Auth, Toast)
-//  *
-//  *   Why preloadDictionaries here:
-//  *     Auth pages call `getTranslator()` in their Server Component render.
-//  *     That's synchronous. If dictionaries aren't loaded first, it throws.
-//  *     Root layout runs before any child segment, so preloading here makes
-//  *     the whole app safe for synchronous translation.
+//  *     4. Wire all providers (Config, Theme, I18n, Auth, Toast, Confirm)
+//  *     5. Set <html lang / dir / class> for i18n + theme
+//  *     6. Inject admin-configurable theme tokens as a <style> block
 //  * ─────────────────────────────────────────────────────────────────────────────
 //  */
 
-// /**
-//  * ─────────────────────────────────────────────────────────────────────────────
-//  * MAREFIYAYE WEB — Root Layout
-//  * Path: apps/web/src/app/layout.jsx
-//  *
-//  * Providers stack (outermost → innermost):
-//  *   ConfigProvider → I18nProvider → AuthProvider → ToastProvider → ConfirmProvider
-//  *
-//  *   ConfirmProvider is innermost so confirm() has access to every other
-//  *   context — including translations, toasts, and auth state.
-//  * ─────────────────────────────────────────────────────────────────────────────
-//  */
-
-// import { cookies } from 'next/headers';
-// import { Plus_Jakarta_Sans, Noto_Sans_Ethiopic } from 'next/font/google';
+// import { cookies, headers } from 'next/headers';
+// import { Plus_Jakarta_Sans, Noto_Sans_Ethiopic, Noto_Sans_Arabic } from 'next/font/google';
 // import './globals.css';
 
 // import { env } from '@/lib/env.js';
 // import { getCurrentUser } from '@/lib/auth-server.js';
 // import { I18nProvider } from '@/contexts/I18nContext.jsx';
 // import { ConfigProvider } from '@/contexts/ConfigContext.jsx';
+// import { ThemeProvider } from '@/contexts/ThemeContext.jsx';
 // import { AuthProvider } from '@/contexts/AuthContext.jsx';
 // import { ToastProvider } from '@/contexts/ToastContext.jsx';
 // import { ConfirmProvider } from '@/contexts/ConfirmContext.jsx';
 // import {
 //   isSupportedLanguage,
+//   getLanguageMeta,
 //   DEFAULT_LANGUAGE,
 //   preloadDictionaries,
 // } from '@marefiyaye/shared/i18n';
@@ -66,16 +51,44 @@
 //   display: 'swap',
 // });
 
+// const notoArabic = Noto_Sans_Arabic({
+//   subsets: ['arabic'],
+//   weight: ['400', '500', '600', '700'],
+//   variable: '--font-noto-arabic',
+//   display: 'swap',
+// });
+
 // export const metadata = {
 //   title: `${env.appName} (${env.appNameAm}) — Hybrid Rental Platform`,
 //   description:
 //     "Ethiopia's hybrid home rental marketplace for short daily stays and long monthly leases.",
 // };
 
+// /* ── Cookie + preference resolvers ───────────────────────────────────────── */
+
 // async function resolveLang() {
 //   const cookieStore = await cookies();
 //   const cookieLang = cookieStore.get('mrf_lang')?.value;
 //   return isSupportedLanguage(cookieLang) ? cookieLang : DEFAULT_LANGUAGE;
+// }
+
+// async function resolveTheme() {
+//   const cookieStore = await cookies();
+//   const cookieTheme = cookieStore.get('mrf_theme')?.value;
+
+//   if (cookieTheme === 'dark' || cookieTheme === 'light' || cookieTheme === 'system') {
+//     if (cookieTheme === 'system') {
+//       /* Read the OS preference from the request headers when possible */
+//       const h = await headers();
+//       const colorScheme = h.get('sec-ch-prefers-color-scheme');
+//       if (colorScheme === 'dark') return 'dark';
+//       if (colorScheme === 'light') return 'light';
+//       return env.defaultTheme === 'dark' ? 'dark' : 'light';
+//     }
+//     return cookieTheme;
+//   }
+
+//   return env.defaultTheme === 'dark' ? 'dark' : 'light';
 // }
 
 // async function fetchInitialConfig() {
@@ -89,42 +102,109 @@
 //   }
 // }
 
+// /* ── Theme token injection ───────────────────────────────────────────────── */
+
+// /**
+//  * Builds a `<style>` block that overrides design tokens from admin settings.
+//  * Every key here matches a CSS variable in `tokens.css`.
+//  *
+//  * Admin-editable keys (from packages/shared/src/config/schema/theme.js):
+//  *   - theme.primary_color
+//  *   - theme.primary_hover_color
+//  *   - theme.primary_contrast_color
+//  *   - theme.dark_bg_color
+//  *   - theme.radius_sm / radius_md / radius_lg
+//  *
+//  * @param {Record<string, unknown>} settings
+//  * @returns {string|null}
+//  */
+// function buildThemeStyle(settings) {
+//   const declarations = [];
+
+//   const push = (cssVar, value) => {
+//     if (value) declarations.push(`${cssVar}: ${value};`);
+//   };
+
+//   push('--color-brand-500', settings['theme.primary_color']);
+//   push('--color-brand-600', settings['theme.primary_hover_color']);
+//   push('--color-primary-contrast', settings['theme.primary_contrast_color']);
+//   push('--color-bg', settings['theme.dark_bg_color']);
+//   push('--radius-sm', settings['theme.radius_sm']);
+//   push('--radius-md', settings['theme.radius_md']);
+//   push('--radius-lg', settings['theme.radius_lg']);
+
+//   if (declarations.length === 0) return null;
+
+//   return `
+//     :root { ${declarations.join(' ')} }
+//     .dark { ${settings['theme.dark_bg_color'] ? `--color-bg: ${settings['theme.dark_bg_color']};` : ''} }
+//   `;
+// }
+
+// /* ── Root layout ─────────────────────────────────────────────────────────── */
+
 // export default async function RootLayout({ children }) {
 //   await preloadDictionaries().catch((err) => {
 //     console.warn('[root-layout] i18n preload failed', err);
 //   });
 
-//   const [lang, userResult, settings] = await Promise.all([
+//   const [lang, theme, userResult, settings] = await Promise.all([
 //     resolveLang(),
+//     resolveTheme(),
 //     getCurrentUser(),
 //     fetchInitialConfig(),
 //   ]);
 
 //   const { user, impersonatedBy } = userResult;
+//   const meta = getLanguageMeta(lang);
+//   const themeStyle = buildThemeStyle(settings);
+
+//   const htmlClass = [
+//     plusJakarta.variable,
+//     notoEthiopic.variable,
+//     notoArabic.variable,
+//     theme === 'dark' ? 'dark' : '',
+//   ]
+//     .filter(Boolean)
+//     .join(' ');
 
 //   return (
 //     <html
 //       lang={lang}
-//       className={`${plusJakarta.variable} ${notoEthiopic.variable}`}
+//       dir={meta.dir}
+//       className={htmlClass}
+//       data-theme={theme}
+//       style={{ colorScheme: theme }}
 //       suppressHydrationWarning
 //     >
+//       <head>
+//         {themeStyle && <style dangerouslySetInnerHTML={{ __html: themeStyle }} />}
+//       </head>
 //       <body
 //         className="font-sans bg-bg text-fg antialiased min-h-screen flex flex-col"
 //         suppressHydrationWarning
 //       >
 //         <ConfigProvider initialSettings={settings}>
-//           <I18nProvider initialLang={lang}>
-//             <AuthProvider initialUser={user} initialImpersonatedBy={impersonatedBy}>
-//               <ToastProvider>
-//                 <ConfirmProvider>{children}</ConfirmProvider>
-//               </ToastProvider>
-//             </AuthProvider>
-//           </I18nProvider>
+//           <ThemeProvider initialTheme={theme}>
+//             <I18nProvider initialLang={lang}>
+//               <AuthProvider initialUser={user} initialImpersonatedBy={impersonatedBy}>
+//                 <ToastProvider>
+//                   <ConfirmProvider>{children}</ConfirmProvider>
+//                 </ToastProvider>
+//               </AuthProvider>
+//             </I18nProvider>
+//           </ThemeProvider>
 //         </ConfigProvider>
 //       </body>
 //     </html>
 //   );
 // }
+
+
+
+
+
+
 
 
 
@@ -151,25 +231,29 @@
  *   Root providers only — no header, no footer. Those live in
  *   `app/(main)/layout.jsx` so the auth shell can render without app chrome.
  *
- *   Responsibilities:
- *     1. Load fonts once (Plus Jakarta Sans + Noto Sans Ethiopic)
- *     2. Preload i18n dictionaries so every Server Component below can
- *        call the synchronous `getTranslator()` immediately
- *     3. Fetch current user + public config server-side (no client flash)
- *     4. Wire all four contexts (Config, I18n, Auth, Toast)
- *     5. Set <html dir> for RTL language support
+ *   Provider order matters (each depends on the ones above it):
+ *     ConfigProvider
+ *       ThemeProvider
+ *         I18nProvider
+ *           AuthProvider              — provides `isAuthenticated`
+ *             ToastProvider           — provides `useToast`
+ *               FavoritesProvider     — uses auth + toast
+ *                 ConfirmProvider     — uses toast + i18n
+ *                   children
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { Plus_Jakarta_Sans, Noto_Sans_Ethiopic, Noto_Sans_Arabic } from 'next/font/google';
 import './globals.css';
 
 import { env } from '@/lib/env.js';
-import { getCurrentUser } from '@/lib/auth-server.js';
+import { getCurrentUser, serverFetch } from '@/lib/auth-server.js';
 import { I18nProvider } from '@/contexts/I18nContext.jsx';
 import { ConfigProvider } from '@/contexts/ConfigContext.jsx';
+import { ThemeProvider } from '@/contexts/ThemeContext.jsx';
 import { AuthProvider } from '@/contexts/AuthContext.jsx';
+import { FavoritesProvider } from '@/contexts/FavoritesContext.jsx';
 import { ToastProvider } from '@/contexts/ToastContext.jsx';
 import { ConfirmProvider } from '@/contexts/ConfirmContext.jsx';
 import {
@@ -193,7 +277,6 @@ const notoEthiopic = Noto_Sans_Ethiopic({
   display: 'swap',
 });
 
-/* Loaded lazily for future RTL support — tree-shaken if not referenced */
 const notoArabic = Noto_Sans_Arabic({
   subsets: ['arabic'],
   weight: ['400', '500', '600', '700'],
@@ -207,10 +290,30 @@ export const metadata = {
     "Ethiopia's hybrid home rental marketplace for short daily stays and long monthly leases.",
 };
 
+/* ── Cookie + preference resolvers ───────────────────────────────────────── */
+
 async function resolveLang() {
   const cookieStore = await cookies();
   const cookieLang = cookieStore.get('mrf_lang')?.value;
   return isSupportedLanguage(cookieLang) ? cookieLang : DEFAULT_LANGUAGE;
+}
+
+async function resolveTheme() {
+  const cookieStore = await cookies();
+  const cookieTheme = cookieStore.get('mrf_theme')?.value;
+
+  if (cookieTheme === 'dark' || cookieTheme === 'light' || cookieTheme === 'system') {
+    if (cookieTheme === 'system') {
+      const h = await headers();
+      const colorScheme = h.get('sec-ch-prefers-color-scheme');
+      if (colorScheme === 'dark') return 'dark';
+      if (colorScheme === 'light') return 'light';
+      return env.defaultTheme === 'dark' ? 'dark' : 'light';
+    }
+    return cookieTheme;
+  }
+
+  return env.defaultTheme === 'dark' ? 'dark' : 'light';
 }
 
 async function fetchInitialConfig() {
@@ -224,39 +327,106 @@ async function fetchInitialConfig() {
   }
 }
 
+/**
+ * Preloads the user's favorite listing IDs server-side so PropertyCard
+ * shows the correct heart state on first paint (no client-side flash).
+ *
+ * @returns {Promise<string[]>}
+ */
+async function fetchFavoriteIds() {
+  try {
+    const { user } = await getCurrentUser();
+    if (!user) return [];
+    const { data } = await serverFetch('/me/favorites/ids');
+    return Array.isArray(data?.ids) ? data.ids : [];
+  } catch {
+    return [];
+  }
+}
+
+/* ── Theme token injection ───────────────────────────────────────────────── */
+
+function buildThemeStyle(settings) {
+  const declarations = [];
+  const push = (cssVar, value) => {
+    if (value) declarations.push(`${cssVar}: ${value};`);
+  };
+
+  push('--color-brand-500', settings['theme.primary_color']);
+  push('--color-brand-600', settings['theme.primary_hover_color']);
+  push('--color-primary-contrast', settings['theme.primary_contrast_color']);
+  push('--color-bg', settings['theme.dark_bg_color']);
+  push('--radius-sm', settings['theme.radius_sm']);
+  push('--radius-md', settings['theme.radius_md']);
+  push('--radius-lg', settings['theme.radius_lg']);
+
+  if (declarations.length === 0) return null;
+
+  return `
+    :root { ${declarations.join(' ')} }
+    .dark { ${settings['theme.dark_bg_color'] ? `--color-bg: ${settings['theme.dark_bg_color']};` : ''} }
+  `;
+}
+
+/* ── Root layout ─────────────────────────────────────────────────────────── */
+
 export default async function RootLayout({ children }) {
   await preloadDictionaries().catch((err) => {
     console.warn('[root-layout] i18n preload failed', err);
   });
 
-  const [lang, userResult, settings] = await Promise.all([
+  const [lang, theme, userResult, settings, favoriteIds] = await Promise.all([
     resolveLang(),
+    resolveTheme(),
     getCurrentUser(),
     fetchInitialConfig(),
+    fetchFavoriteIds(),
   ]);
 
   const { user, impersonatedBy } = userResult;
   const meta = getLanguageMeta(lang);
+  const themeStyle = buildThemeStyle(settings);
+
+  const htmlClass = [
+    plusJakarta.variable,
+    notoEthiopic.variable,
+    notoArabic.variable,
+    theme === 'dark' ? 'dark' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <html
       lang={lang}
       dir={meta.dir}
-      className={`${plusJakarta.variable} ${notoEthiopic.variable} ${notoArabic.variable}`}
+      className={htmlClass}
+      data-theme={theme}
+      style={{ colorScheme: theme }}
       suppressHydrationWarning
     >
+      <head>
+        {themeStyle && <style dangerouslySetInnerHTML={{ __html: themeStyle }} />}
+      </head>
       <body
         className="font-sans bg-bg text-fg antialiased min-h-screen flex flex-col"
         suppressHydrationWarning
       >
         <ConfigProvider initialSettings={settings}>
-          <I18nProvider initialLang={lang}>
-            <AuthProvider initialUser={user} initialImpersonatedBy={impersonatedBy}>
-              <ToastProvider>
-                <ConfirmProvider>{children}</ConfirmProvider>
-              </ToastProvider>
-            </AuthProvider>
-          </I18nProvider>
+          <ThemeProvider initialTheme={theme}>
+            <I18nProvider initialLang={lang}>
+              <AuthProvider initialUser={user} initialImpersonatedBy={impersonatedBy}>
+                {/* ToastProvider must come BEFORE FavoritesProvider —
+                    FavoritesProvider calls useToast() at the top of its
+                    component. */}
+                <ToastProvider>
+                  <FavoritesProvider initialIds={favoriteIds}>
+                    <ConfirmProvider>{children}</ConfirmProvider>
+                  </FavoritesProvider>
+                </ToastProvider>
+              </AuthProvider>
+            </I18nProvider>
+          </ThemeProvider>
         </ConfigProvider>
       </body>
     </html>

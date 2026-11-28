@@ -148,5 +148,12 @@ export default {
       results: 'ውጤቶች',
       resultsOne: 'ውጤት',
     },
+
+    // theme
+    theme: {
+      light: 'ብርሃን ገጽታ',
+      dark: 'ጨለማ ገጽታ',
+      system: 'የስርዓት ገጽታ',
+    },
   },
 };

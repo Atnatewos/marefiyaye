@@ -8,22 +8,34 @@
  *   are declared. Everything else references these via CSS variables or
  *   Tailwind utilities that map to them.
  *
- *   The admin panel can override any of these at runtime by injecting a
- *   <style> tag with updated :root values — full re-theme without code.
- *
  *   Color format: `R G B` (space-separated), NOT hex. Tailwind's
  *   `rgb(var(--token) / <alpha-value>)` pattern needs this shape to
  *   support opacity modifiers like `bg-brand-500/50`.
+ *
+ *   Semantic tokens (success, warning, danger, info) are declared for
+ *   both light and dark modes. Every component should consume these
+ *   instead of hardcoded Tailwind palette values.
+ *
+ *   Admin-editable tokens (overridden via <style> injection in layout.jsx):
+ *     --color-brand-500
+ *     --color-brand-600
+ *     --color-bg (dark override)
+ *     --radius-sm / -md / -lg
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
 :root {
-  /* ── Brand palette (defaults — overridable by admin) ── */
-  --color-brand-50:  250 245 240;
-  --color-brand-100: 255 228 230;
-  --color-brand-500: 150 75 0;      /* #964B00 */
-  --color-brand-600: 71 36 0;       /* #472400 */
-  --color-brand-700: 193 7 54;      /* #c10736 */
+  /* ── Brand palette (brown/orange family) ── */
+  --color-brand-50:  250 245 240;   /* warm off-white */
+  --color-brand-100: 245 232 220;   /* light tan */
+  --color-brand-200: 235 210 190;   /* pale brown */
+  --color-brand-300: 210 170 130;   /* muted tan */
+  --color-brand-400: 180 120 60;    /* mid brown */
+  --color-brand-500: 150 75  0;     /* primary brand (#964B00) */
+  --color-brand-600: 122 61  0;     /* hover (#7A3D00) */
+  --color-brand-700: 100 50  0;     /* active */
+  --color-brand-800: 71  36  0;     /* deep brown */
+  --color-brand-900: 45  22  0;     /* darkest */
 
   /* ── Neutral scale ── */
   --color-neutral-50:  250 250 250;
@@ -37,6 +49,7 @@
   --color-neutral-800: 38 38 38;
   --color-neutral-850: 30 30 30;
   --color-neutral-900: 20 20 20;
+  --color-neutral-950: 10 10 10;
 
   /* ── Semantic (light mode) ── */
   --color-bg:     255 255 255;
@@ -44,6 +57,32 @@
   --color-muted:  115 115 115;
   --color-border: 229 229 229;
   --color-ring:   150 75 0;
+  --color-placeholder: 156 163 175;
+  --color-overlay: 0 0 0;
+
+  /* ── Status colors (light mode) ── */
+  --color-success:      34 197 94;   /* green-500 */
+  --color-success-bg:   240 253 244; /* green-50 */
+  --color-success-fg:   22 101 52;   /* green-800 */
+
+  --color-warning:      245 158 11;  /* amber-500 */
+  --color-warning-bg:   255 251 235; /* amber-50 */
+  --color-warning-fg:   146 64 14;   /* amber-800 */
+
+  --color-danger:       239 68 68;   /* red-500 */
+  --color-danger-bg:    254 242 242; /* red-50 */
+  --color-danger-fg:    153 27 27;   /* red-800 */
+
+  --color-info:         59 130 246;  /* blue-500 */
+  --color-info-bg:      239 246 255; /* blue-50 */
+  --color-info-fg:      30 64 175;   /* blue-800 */
+
+    /* ── Favorite / Heart (Airbnb-style) ── */
+  --color-favorite:      255 56 92;   /* #FF385C */
+  --color-favorite-dark: 222 43 71;   /* #DE2B47 */
+
+  /* ── Contrast for primary-colored surfaces ── */
+  --color-primary-contrast: 255 255 255;
 
   /* ── Radii ── */
   --radius-sm:   8px;
@@ -65,6 +104,7 @@
   /* ── Typography ── */
   --font-sans:     'Plus Jakarta Sans', 'Noto Sans Ethiopic', system-ui, -apple-system, sans-serif;
   --font-ethiopic: 'Noto Sans Ethiopic', sans-serif;
+  --font-arabic:   'Noto Sans Arabic', sans-serif;
 }
 
 /* ── Dark mode semantic overrides ───────────────────────────────────────── */
@@ -74,4 +114,19 @@
   --color-fg:     245 245 245;
   --color-muted:  163 163 163;
   --color-border: 64 64 64;
+  --color-placeholder: 115 115 115;
+  --color-overlay: 0 0 0;
+
+  /* Status colors adapt to dark surfaces */
+  --color-success-bg: 5 46 22;      /* green-950 */
+  --color-success-fg: 134 239 172;  /* green-300 */
+
+  --color-warning-bg: 69 26 3;      /* amber-950 */
+  --color-warning-fg: 252 211 77;   /* amber-300 */
+
+  --color-danger-bg: 69 10 10;      /* red-950 */
+  --color-danger-fg: 252 165 165;   /* red-300 */
+
+  --color-info-bg: 23 37 84;        /* blue-950 */
+  --color-info-fg: 147 197 253;     /* blue-300 */
 }

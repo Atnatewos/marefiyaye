@@ -12,10 +12,21 @@ import { AppError } from '../middleware/error.middleware.js';
 
 /**
  * GET /api/v1/me/favorites
+ * Returns full favorite objects (with listing summary) for the /saved page.
  */
 export async function listHandler(req, res) {
   const favorites = await favoriteModel.listByUser(req.user.id);
   return ok(res, { favorites });
+}
+
+/**
+ * GET /api/v1/me/favorites/ids
+ * Returns just the listing IDs. Used by browse/home to know which cards
+ * to render as "saved" — much lighter than fetching full objects.
+ */
+export async function listIdsHandler(req, res) {
+  const ids = await favoriteModel.listIdsByUser(req.user.id);
+  return ok(res, { ids });
 }
 
 /**
@@ -42,4 +53,9 @@ export async function removeHandler(req, res) {
   return noContent(res);
 }
 
-export default Object.freeze({ listHandler, addHandler, removeHandler });
+export default Object.freeze({
+  listHandler,
+  listIdsHandler,
+  addHandler,
+  removeHandler,
+});

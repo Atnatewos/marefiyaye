@@ -16,6 +16,11 @@ import controller from '../controllers/favorites.controller.js';
 export const meRouter = Router();
 
 meRouter.get('/favorites', requireAuth, asyncHandler(controller.listHandler));
+meRouter.get(
+  '/favorites/ids',
+  requireAuth,
+  asyncHandler(controller.listIdsHandler)
+);
 meRouter.post(
   '/favorites/:listingId',
   requireAuth,

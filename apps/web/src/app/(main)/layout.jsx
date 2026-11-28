@@ -4,8 +4,9 @@
  * Path: apps/web/src/app/(main)/layout.jsx
  *
  * Purpose:
- *   Chrome wrapper for every user-facing page inside the `(main)` route group.
- *   Includes the BroadcastRenderer for platform-wide announcements.
+ *   Chrome wrapper for user-facing pages inside the (main) route group.
+ *   FavoritesProvider now lives in the root layout, so it's available here
+ *   automatically — no wrapper needed.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 

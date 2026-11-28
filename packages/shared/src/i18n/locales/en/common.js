@@ -148,5 +148,12 @@ export default {
       results: 'results',
       resultsOne: 'result',
     },
+
+    // theme
+    theme: {
+      light: 'Light mode',
+      dark: 'Dark mode',
+      system: 'System theme',
+    },
   },
 };
