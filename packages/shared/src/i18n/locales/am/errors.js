@@ -1,68 +1,68 @@
 /**
- * Amharic Locale — Errors Namespace
+ * Amharic Locale — Errors Namespace (Nested Format)
  * Path: packages/shared/src/i18n/locales/am/errors.js
+ * Scope: user-facing error messages shared between API and web.
  */
 export default {
-  /* ── Generic ── */
-  'errors.generic': 'የተሳሳተ ነገር ተከስቷል። እባክዎ እንደገና ይሞክሩ።',
-  'errors.network': 'የኔትወርክ ስህተት። ግንኙነትዎን ያረጋግጡ።',
-  'errors.timeout': 'ጥያቄው ጊዜው አልቋል። እባክዎ እንደገና ይሞክሩ።',
-  'errors.unknown': 'ያልተጠበቀ ስህተት ተከስቷል።',
-  'errors.validation': 'እባክዎ የተለዩትን መስኮች ይገምግሙ።',
-  'errors.notFound': 'አልተገኘም',
-  'errors.forbidden': 'ይህን ለማድረግ ፈቃድ የለዎትም።',
-  'errors.unauthorized': 'ለመቀጠል እባክዎ ይግቡ።',
-  'errors.conflict': 'ይህ እርምጃ ከአሁኑ ሁኔታ ጋር ይጋጫል።',
-  'errors.rateLimited': 'ብዙ ሙከራዎች። እባክዎ ቆይተው ይሞክሩ።',
-
-  /* ── Auth ── */
-  'errors.auth.invalidCredentials': 'የተሳሳተ ኢሜይል ወይም የይለፍ ቃል።',
-  'errors.auth.emailTaken': 'በዚህ ኢሜይል የተመዘገበ መለያ አስቀድሞ አለ።',
-  'errors.auth.phoneTaken': 'በዚህ ስልክ ቁጥር የተመዘገበ መለያ አስቀድሞ አለ።',
-  'errors.auth.accountSuspended':
-    'መለያዎ ታግዷል። እባክዎ ድጋፍን ያግኙ።',
-  'errors.auth.tokenInvalid': 'ክፍለ ጊዜዎ ከእንግዲህ የሚሰራ አይደለም። እባክዎ ይግቡ።',
-  'errors.auth.refreshExpired': 'ክፍለ ጊዜዎ አልቋል። እባክዎ እንደገና ይግቡ።',
-
-  /* ── Listings ── */
-  'errors.listing.notFound': 'መኖሪያ አልተገኘም።',
-  'errors.listing.notApproved': 'ይህ መኖሪያ ለቦታ ማስያዝ አይገኝም።',
-  'errors.listing.hostInactive': 'ይህ አስተናጋጅ አሁን ንቁ አይደለም።',
-  'errors.listing.suspended': 'ይህ መኖሪያ ታግዷል።',
-
-  /* ── Bookings ── */
-  'errors.booking.notFound': 'ቦታ ማስያዣ አልተገኘም።',
-  'errors.booking.datesInvalid': 'የተመረጡት ቀኖች ትክክል አይደሉም።',
-  'errors.booking.datesInPast': 'የመግቢያ ቀን ያለፈ መሆን አይችልም።',
-  'errors.booking.tooManyGuests': 'ይህ መኖሪያ ያን ያህል እንግዶችን ማስተናገድ አይችልም።',
-  'errors.booking.statusInvalid': 'ይህ ቦታ ማስያዣ በአሁኑ ሁኔታ ሊዘመን አይችልም።',
-
-  /* ── Payments ── */
-  'errors.payment.notFound': 'የክፍያ መዝገብ አልተገኘም።',
-  'errors.payment.receiptRequired': 'እባክዎ የክፍያ ደረሰኝ ይስቀሉ።',
-  'errors.payment.receiptTooLarge': 'የደረሰኙ ፋይል ከ{max}MB ይበልጣል።',
-  'errors.payment.receiptInvalidType': 'PNG፣ JPG እና WEBP ብቻ ይቀበላል።',
-  'errors.payment.alreadySubmitted': 'ይህ ክፍያ አስቀድሞ ገብቷል።',
-
-  /* ── Uploads ── */
-  'errors.upload.failed': 'መስቀል አልተሳካም። እባክዎ እንደገና ይሞክሩ።',
-  'errors.upload.tooLarge': 'ፋይሉ በጣም ትልቅ ነው (ከ{max}MB ይበልጣል)።',
-  'errors.upload.invalidType': 'የፋይል ዓይነት አልተፈቀደም።',
-
-  /* ── Admin ── */
-  'errors.admin.forbidden': 'ይህን ማድረግ የሚችሉት አስተዳዳሪዎች ብቻ ናቸው።',
-  'errors.admin.superAdminOnly':
-    'ይህን ማድረግ የሚችሉት ከፍተኛ አስተዳዳሪዎች ብቻ ናቸው።',
-  'errors.admin.cannotImpersonateSelf': 'ራስዎን ማስመሰል አይችሉም።',
-  'errors.admin.targetNotImpersonable': 'ይህ መለያ ሊመሰል አይችልም።',
-  'errors.admin.settingInvalid': 'ለዚህ ቅንብር ልክ ያልሆነ እሴት።',
-  'errors.admin.settingNotFound': 'የቅንብር ቁልፍ የለም።',
-
-  /* ── Config ── */
-  'errors.config.missing': 'አስፈላጊ ውቅር ጠፍቷል።',
-  'errors.config.invalid': 'የውቅር እሴት ልክ አይደለም።',
-
-  /* ── Rate limiting / security ── */
-  'errors.security.csrfMissing': 'የደህንነት ማረጋገጫ አልተሳካም። ገጹን ያድሱ።',
-  'errors.security.invalidOrigin': 'የጥያቄው መነሻ አልተፈቀደም።',
+  errors: {
+    generic: 'ችግር አጋጥሟል። እባክዎ እንደገና ይሞክሩ።',
+    network: 'የኔትወርክ ችግር። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።',
+    timeout: 'ጥጥያቄው ጊዜው አልፎበታል። እባክዎ እንደገና ይሞክሩ።',
+    unknown: 'ያልተጠበቀ ስህተት ተከስቷል።',
+    validation: 'እባክዎ ምልክት የተደረገባቸውን መስኮች ይገምግሙ።',
+    notFound: 'አልተገኘም',
+    forbidden: 'ይህን ለማድረግ ፈቃድ የለዎትም።',
+    unauthorized: 'ለመቀጠል እባክዎ ይግቡ።',
+    conflict: 'ይህ እርምጃ ከአሁኑ ሁኔታ ጋር ይጋጫል።',
+    rateLimited: 'በጣም ብዙ ሙከራዎች። እባክዎ ትንሽ ይጠብቁ እና እንደገና ይሞክሩ።',
+    auth: {
+      invalidCredentials: 'የተሳሳተ ኢሜይል ወይም የይለፍ ቃል።',
+      emailTaken: 'በዚህ ኢሜይል የተመዘገበ መለያ ቀድሞውኑ አለ።',
+      phoneTaken: 'በዚህ ስልክ ቁጥር የተመዘገበ መለያ ቀድሞውኑ አለ።',
+      accountSuspended: 'መለያዎ ታግዷል። የድጋፍ ቡድኑን (Support) ያግኙ።',
+      tokenInvalid: 'መለያዎ ታግዷል። የድጋፍ ቡድኑን (Support) ያግኙ።',
+      refreshExpired: 'የአሁኑ ክፍለ ጊዜዎ (Session) ጊዜው አልፎበታል። እባክዎ እንደገና ይግቡ።',
+    },
+    listing: {
+      notFound: 'ዝርዝሩ (Listing) አልተገኘም።',
+      notApproved: 'ይህ ዝርዝር ለቦታ ማስያዝ አይገኝም።',
+      hostInactive: 'ይህ አስተናጋጅ በአሁኑ ጊዜ ንቁ አይደለም።',
+      suspended: 'ይህ ዝርዝር ታግዷል።',
+    },
+    booking: {
+      notFound: 'ቦታ ማስያዣ አልተገኘም።',
+      datesInvalid: 'የተመረጡት ቀናት ትክክል አይደሉም።',
+      datesInPast: 'የመግቢያ (Check-in) ቀን ያለፈበት ሊሆን አይችልም።',
+      tooManyGuests: 'ይህ ዝርዝር ይህን ያህል እንግዶችን ማስተናገድ አይችልም።',
+      statusInvalid: 'ይህ ቦታ ማስያዣ በአሁኑ ሁኔታው ላይ ማዘመን አይቻልም።',
+    },
+    payment: {
+      notFound: 'የክፍያ መዝገብ አልተገኘም።',
+      receiptRequired: 'እባክዎ የክፍያ ደረሰኝ ይስቀሉ።',
+      receiptTooLarge: 'የደረሰኝ ፋይሉ ከ{max}MB ገደብ በላይ ነው።',
+      receiptInvalidType: 'PNG፣ JPG እና WEBP ብቻ የፋይል አይነቶች ብቻ ተቀባይነት አላቸው።',
+      alreadySubmitted: 'ይህ ክፍያ አስቀድሞ ገብቷል።',
+    },
+    upload: {
+      failed: 'መጫን (Upload) አልተሳካም። እባክዎ እንደገና ይሞክሩ።',
+      tooLarge: 'ፋይሉ በጣም ትልቅ ነው (ከፍተኛው {max} ሜጋባይት (MB) ነው)።',
+      invalidType: 'የፋይል አይነት አይፈቀድም።',
+    },
+    admin: {
+      forbidden: 'ይህንን ተግባር ማከናወን የሚችሉት አስተዳዳሪዎች (Admins) ብቻ ናቸው።',
+      superAdminOnly: 'ይህንን ተግባር ማከናወን የሚችሉት ዋና አስተዳዳሪዎች (Super admins) ብቻ ናቸው።',
+      cannotImpersonateSelf: 'ራስዎን እንደ ሌላ ሰው መወከል አይችሉም።',
+      targetNotImpersonable: 'ይህ አካውንት እንደ ሌላ ሰው አይችሉም።',
+      settingInvalid: 'ለዚህ ቅንብር የተሰጠው ዋጋ ትክክል አይደለም።',
+      settingNotFound: 'የቅንብር ቁልፍ የለም።',
+    },
+    config: {
+      missing: 'አስፈላጊ የሆነ ውቅር (Configuration) ጠፍቷል።',
+      invalid: 'የውቅር ዋጋ ትክክል አይደለም።',
+    },
+    security: {
+      csrfMissing: 'የደህንነት ማረጋገጫ አልተሳካም። እባክዎ ገጹን ያድሱ (Refresh)።',
+      invalidOrigin: 'ጥያቄው የመጣበት ምንጭ (Origin) አይፈቀድም።',
+    },
+  },
 };

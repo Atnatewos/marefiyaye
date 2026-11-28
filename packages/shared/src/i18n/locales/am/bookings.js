@@ -1,51 +1,48 @@
 /**
- * ─────────────────────────────────────────────────────────────────────────────
- * MAREFIYAYE — Bookings Namespace (Amharic)
+ * Amharic Locale — Bookings Namespace (Nested Format)
  * Path: packages/shared/src/i18n/locales/am/bookings.js
  *
  * Purpose:
- *   Amharic mirror of the bookings namespace. Every key MUST match the
- *   English file exactly — only the values are translated. Missing keys
- *   cause the raw key to render in the UI, which is a bug.
- * ─────────────────────────────────────────────────────────────────────────────
+ *   Guest bookings dashboard strings. Note: The `bookings` object here
+ *   is merged with the `bookings` object inside `booking.js`. The
+ *   flattenObject helper handles the merge safely.
  */
-
 export default {
-  /* ── Filter tabs on /bookings ────────────────────────────────────────── */
-  'bookings.filter.all': 'ሁሉም',
-  'bookings.filter.pending': 'ክፍያ ይጠብቃል',
-  'bookings.filter.review': 'በግምገማ ላይ',
-  'bookings.filter.confirmed': 'ተረጋግጧል',
-  'bookings.filter.completed': 'ተጠናቅቋል',
-  'bookings.filter.cancelled': 'ተሰርዟል',
-
-  /* ── Timeline on /bookings/[id] ──────────────────────────────────────── */
-  'bookings.timeline.created': 'ቦታ ማስያዣ ተፈጥሯል',
-  'bookings.timeline.payment': 'ክፍያ ገብቷል',
-  'bookings.timeline.confirmed': 'በአስተዳዳሪ ተረጋግጧል',
-  'bookings.timeline.completed': 'ቆይታ ተጠናቅቋል',
-
-  /* ── Empty states on /bookings ───────────────────────────────────────── */
-  'bookings.empty.title': 'እስካሁን ቦታ ማስያዣ የለም',
-  'bookings.empty.subtitle': 'ቆይታ ሲያስይዙ እዚህ ይታያል። መፈለግ ይጀምሩ!',
-  'bookings.empty.cta': 'መኖሪያዎችን ያስሱ',
-  'bookings.empty.filtered': 'ከዚህ ማጣሪያ ጋር የሚስማማ ቦታ ማስያዣ የለም',
-  'bookings.empty.filteredSubtitle': 'ሌላ ማጣሪያ ይሞክሩ ወይም አዲስ ቦታ ያስይዙ።',
-
-  /* ── Detail page on /bookings/[id] ───────────────────────────────────── */
-  'bookings.detail.title': 'የቦታ ማስያዣ ዝርዝሮች',
-  'bookings.detail.awaitingPayment': 'ክፍያዎን በመጠበቅ ላይ',
-  'bookings.detail.awaitingPaymentDesc':
-    'የባንክ ዝውውሩን ያጠናቅቁ እና ቦታ ማስያዣውን ለማረጋገጥ ደረሰኝዎን ያስገቡ።',
-  'bookings.detail.awaitingReview': 'ክፍያ ገብቷል — በግምገማ ላይ',
-  'bookings.detail.awaitingReviewDesc':
-    'ቡድናችን ደረሰኝዎን በማረጋገጥ ላይ ነው። ይህ አብዛኛውን ጊዜ ጥቂት ደቂቃዎች ይወስዳል።',
-  'bookings.detail.viewListing': 'መኖሪያውን ይመልከቱ',
-  'bookings.detail.checkIn': 'የመግቢያ ቀን',
-  'bookings.detail.checkOut': 'የመውጫ ቀን',
-  'bookings.detail.guests': 'እንግዶች',
-  'bookings.detail.payTitle': 'ክፍያዎን ያጠናቅቁ',
-  'bookings.detail.payDesc':
-    'ጠቅላላ መጠኑን ወደ አንዱ የባንክ ሂሳባችን ያስተላልፉ እና ደረሰኝዎን ይስቀሉ።',
-  'bookings.detail.payCta': 'ክፍያ ያጠናቅቁ',
+  bookings: {
+    filter: {
+      all: 'ሁሉም',
+      pending: 'ክፍያ በመጠባበቅ ላይ',
+      review: 'በግምገማ ላይ',
+      confirmed: 'ተረጋግጧል',
+      completed: 'ተጠናቅቋል',
+      cancelled: 'ተሰርዟል',
+    },
+    timeline: {
+      created: 'ቦታ ማስያዣ ተፈጥሯል',
+      payment: 'ክፍያ ገብቷል',
+      confirmed: 'በአስተዳዳሪ ተረጋግጧል',
+      completed: 'ቆይታ ተጠናቅቋል',
+    },
+    empty: {
+      title: 'እስካሁን ምንም ቦታ ማስያዣ የለም',
+      subtitle: 'ቆይታ ሲያስይዙ እዚህ ይታያል። መፈለግ ይጀምሩ!',
+      cta: 'ቆይታዎችን ያስሱ',
+      filtered: 'ከዚህ ማጣሪያ ጋር የሚመሳሰል ቦታ ማስያዣ የለም',
+      filteredSubtitle: 'ሌላ ማጣሪያ ይሞክሩ ወይም አዲስ ቦታ ማስያዣ ይጀምሩ።',
+    },
+    detail: {
+      title: 'የቦታ ማስያዣ ዝርዝሮች',
+      awaitingPayment: 'ክፍያዎን በመጠባበቅ ላይ',
+      awaitingPaymentDesc: 'የባንክ ዝውውሩን ያጠናቅቁ እና ይህን ቦታ ማስያዣ ለማረጋገጥ ደረሰኝዎን ያስገቡ።',
+      awaitingReview: 'ክፍያ ገብቷል — በግምገማ ላይ',
+      awaitingReviewDesc: 'ቡድናችን ደረሰኝዎን በማረጋገጥ ላይ ነው። ይህ አብዛኛውን ጊዜ ጥቂት ደቂቃዎችን ይወስዳል።',
+      viewListing: 'ዝርዝሩን ይመልከቱ',
+      checkIn: 'መግቢያ',
+      checkOut: 'መውጫ',
+      guests: 'እንግዶች',
+      payTitle: 'ክፍያዎን ያጠናቅቁ',
+      payDesc: 'ጠቅላላ መጠኑን ከባንክ ሂሳቦቻችን ወደ አንዱ ያስተላልፉ እና ደረሰኝዎን ይስቀሉ።',
+      payCta: 'ክፍያ አጠናቅቅ',
+    },
+  },
 };
