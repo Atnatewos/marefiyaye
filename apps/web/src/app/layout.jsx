@@ -7,14 +7,18 @@
 //  *   Root providers only — no header, no footer. Those live in
 //  *   `app/(main)/layout.jsx` so the auth shell can render without app chrome.
 //  *
-//  *   Responsibilities:
-//  *     1. Load fonts once (Plus Jakarta Sans + Noto Sans Ethiopic + Arabic)
-//  *     2. Preload i18n dictionaries so every Server Component below can
-//  *        call the synchronous `getTranslator()` immediately
-//  *     3. Fetch current user + public config server-side (no client flash)
-//  *     4. Wire all providers (Config, Theme, I18n, Auth, Toast, Confirm)
-//  *     5. Set <html lang / dir / class> for i18n + theme
-//  *     6. Inject admin-configurable theme tokens as a <style> block
+//  *   Provider order matters (each depends on the ones above it):
+//  *     ConfigProvider
+//  *       ThemeProvider
+//  *         I18nProvider
+//  *           AuthProvider              — provides `isAuthenticated`
+//  *             ToastProvider           — provides `useToast`
+//  *               FavoritesProvider     — uses auth + toast
+//  *                 ConfirmProvider     — uses toast + i18n
+//  *                   children
+//  *
+//  *   Document metadata (title, description, icons, Open Graph) is derived
+//  *   from the branding config — the single source of truth for identity.
 //  * ─────────────────────────────────────────────────────────────────────────────
 //  */
 
@@ -23,11 +27,13 @@
 // import './globals.css';
 
 // import { env } from '@/lib/env.js';
-// import { getCurrentUser } from '@/lib/auth-server.js';
+// import { branding } from '@/config/branding.js';
+// import { getCurrentUser, serverFetch } from '@/lib/auth-server.js';
 // import { I18nProvider } from '@/contexts/I18nContext.jsx';
 // import { ConfigProvider } from '@/contexts/ConfigContext.jsx';
 // import { ThemeProvider } from '@/contexts/ThemeContext.jsx';
 // import { AuthProvider } from '@/contexts/AuthContext.jsx';
+// import { FavoritesProvider } from '@/contexts/FavoritesContext.jsx';
 // import { ToastProvider } from '@/contexts/ToastContext.jsx';
 // import { ConfirmProvider } from '@/contexts/ConfirmContext.jsx';
 // import {
@@ -58,10 +64,21 @@
 //   display: 'swap',
 // });
 
+// /* ── Document metadata (branding-driven) ─────────────────────────────────── */
+
 // export const metadata = {
-//   title: `${env.appName} (${env.appNameAm}) — Hybrid Rental Platform`,
-//   description:
-//     "Ethiopia's hybrid home rental marketplace for short daily stays and long monthly leases.",
+//   title: `${branding.identity.name} (${branding.identity.nameAm}) — ${branding.identity.titleSuffix}`,
+//   description: branding.identity.description,
+//   icons: {
+//     icon: branding.icons.favicon,
+//   },
+//   openGraph: {
+//     title: `${branding.identity.name} (${branding.identity.nameAm})`,
+//     description: branding.identity.description,
+//     images: [{ url: branding.icons.ogImage }],
+//     siteName: branding.identity.name,
+//     type: 'website',
+//   },
 // };
 
 // /* ── Cookie + preference resolvers ───────────────────────────────────────── */
@@ -78,7 +95,6 @@
 
 //   if (cookieTheme === 'dark' || cookieTheme === 'light' || cookieTheme === 'system') {
 //     if (cookieTheme === 'system') {
-//       /* Read the OS preference from the request headers when possible */
 //       const h = await headers();
 //       const colorScheme = h.get('sec-ch-prefers-color-scheme');
 //       if (colorScheme === 'dark') return 'dark';
@@ -102,25 +118,27 @@
 //   }
 // }
 
+// /**
+//  * Preloads the user's favorite listing IDs server-side so PropertyCard
+//  * shows the correct heart state on first paint (no client-side flash).
+//  *
+//  * @returns {Promise<string[]>}
+//  */
+// async function fetchFavoriteIds() {
+//   try {
+//     const { user } = await getCurrentUser();
+//     if (!user) return [];
+//     const { data } = await serverFetch('/me/favorites/ids');
+//     return Array.isArray(data?.ids) ? data.ids : [];
+//   } catch {
+//     return [];
+//   }
+// }
+
 // /* ── Theme token injection ───────────────────────────────────────────────── */
 
-// /**
-//  * Builds a `<style>` block that overrides design tokens from admin settings.
-//  * Every key here matches a CSS variable in `tokens.css`.
-//  *
-//  * Admin-editable keys (from packages/shared/src/config/schema/theme.js):
-//  *   - theme.primary_color
-//  *   - theme.primary_hover_color
-//  *   - theme.primary_contrast_color
-//  *   - theme.dark_bg_color
-//  *   - theme.radius_sm / radius_md / radius_lg
-//  *
-//  * @param {Record<string, unknown>} settings
-//  * @returns {string|null}
-//  */
 // function buildThemeStyle(settings) {
 //   const declarations = [];
-
 //   const push = (cssVar, value) => {
 //     if (value) declarations.push(`${cssVar}: ${value};`);
 //   };
@@ -148,11 +166,12 @@
 //     console.warn('[root-layout] i18n preload failed', err);
 //   });
 
-//   const [lang, theme, userResult, settings] = await Promise.all([
+//   const [lang, theme, userResult, settings, favoriteIds] = await Promise.all([
 //     resolveLang(),
 //     resolveTheme(),
 //     getCurrentUser(),
 //     fetchInitialConfig(),
+//     fetchFavoriteIds(),
 //   ]);
 
 //   const { user, impersonatedBy } = userResult;
@@ -188,8 +207,13 @@
 //           <ThemeProvider initialTheme={theme}>
 //             <I18nProvider initialLang={lang}>
 //               <AuthProvider initialUser={user} initialImpersonatedBy={impersonatedBy}>
+//                 {/* ToastProvider must come BEFORE FavoritesProvider —
+//                     FavoritesProvider calls useToast() at the top of its
+//                     component. */}
 //                 <ToastProvider>
-//                   <ConfirmProvider>{children}</ConfirmProvider>
+//                   <FavoritesProvider initialIds={favoriteIds}>
+//                     <ConfirmProvider>{children}</ConfirmProvider>
+//                   </FavoritesProvider>
 //                 </ToastProvider>
 //               </AuthProvider>
 //             </I18nProvider>
@@ -199,6 +223,12 @@
 //     </html>
 //   );
 // }
+
+
+
+
+
+
 
 
 
@@ -240,6 +270,10 @@
  *               FavoritesProvider     — uses auth + toast
  *                 ConfirmProvider     — uses toast + i18n
  *                   children
+ *
+ *   Document metadata (title, description, icons, Open Graph) is derived
+ *   from the shared branding config — the single source of truth for
+ *   deploy-time identity.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -248,6 +282,7 @@ import { Plus_Jakarta_Sans, Noto_Sans_Ethiopic, Noto_Sans_Arabic } from 'next/fo
 import './globals.css';
 
 import { env } from '@/lib/env.js';
+import { branding } from '@marefiyaye/shared/branding';
 import { getCurrentUser, serverFetch } from '@/lib/auth-server.js';
 import { I18nProvider } from '@/contexts/I18nContext.jsx';
 import { ConfigProvider } from '@/contexts/ConfigContext.jsx';
@@ -284,10 +319,21 @@ const notoArabic = Noto_Sans_Arabic({
   display: 'swap',
 });
 
+/* ── Document metadata (branding-driven) ─────────────────────────────────── */
+
 export const metadata = {
-  title: `${env.appName} (${env.appNameAm}) — Hybrid Rental Platform`,
-  description:
-    "Ethiopia's hybrid home rental marketplace for short daily stays and long monthly leases.",
+  title: `${branding.identity.name} (${branding.identity.nameAm}) — ${branding.identity.titleSuffix}`,
+  description: branding.identity.description,
+  icons: {
+    icon: branding.icons.favicon,
+  },
+  openGraph: {
+    title: `${branding.identity.name} (${branding.identity.nameAm})`,
+    description: branding.identity.description,
+    siteName: branding.identity.name,
+    type: 'website',
+    ...(branding.icons.ogImage ? { images: [{ url: branding.icons.ogImage }] } : {}),
+  },
 };
 
 /* ── Cookie + preference resolvers ───────────────────────────────────────── */

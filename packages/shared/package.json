@@ -12,6 +12,8 @@
     "./formatters": "./src/formatters.js",
     "./config": "./src/config/index.js",
     "./config/schema": "./src/config/index.js",
+    "./platform": "./src/config/schema/platform.js",
+    "./branding": "./src/config/branding.js",
     "./i18n": "./src/i18n/index.js"
   },
   "files": [

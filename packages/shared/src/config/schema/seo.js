@@ -13,7 +13,7 @@ export default [
   {
     key: 'seo.meta_title',
     type: 'string',
-    default: 'MAREFIYAYE — Hybrid Home Rental Marketplace in Ethiopia',
+    default: 'MAREFIYAYE - Hybrid Home Rental Marketplace in Ethiopia',
     category: 'seo',
     label_en: 'Default meta title',
     label_am: 'ነባሪ የሜታ ርዕስ',

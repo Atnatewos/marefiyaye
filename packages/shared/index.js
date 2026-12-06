@@ -22,6 +22,9 @@
  *   - Alphabetical ordering keeps merge conflicts predictable.
  *   - Adding a new subpath module requires two lines: one in
  *     `package.json` `"exports"` and one `export *` line below.
+ *   - schema/platform.js is the brand/display source of truth; branding.js
+ *     is a re-export shim of its branding view, so only the platform module
+ *     is exported here (exporting both would duplicate named exports).
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -31,9 +34,10 @@ export * from './constants.js';
 export * from './validators.js';
 export * from './formatters.js';
 
-/* ── Config (schema, defaults, validation) ───────────────────────────────── */
+/* ── Config (schema, defaults, validation, platform identity) ────────────── */
 
 export * from './config/index.js';
+export * from './config/schema/platform.js';
 
 /* ── i18n (translator, language metadata, locale loaders) ────────────────── */
 

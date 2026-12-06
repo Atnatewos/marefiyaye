@@ -8,6 +8,10 @@
  *   Every entry here becomes an editable field in the admin panel and a row
  *   in the `settings` table on seed.
  *
+ *   Identity/contact DEFAULTS derive from schema/platform.js — the single
+ *   source of truth. The God Panel layers runtime overrides on top: seeded
+ *   rows start from platform values, and admin edits always win thereafter.
+ *
  * Schema entry contract:
  *   {
  *     key:         string   — unique dotted key
@@ -23,11 +27,15 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
+import { platformConfig } from './platform.js';
+
+const { identity } = platformConfig;
+
 export default [
   {
     key: 'general.platform_name',
     type: 'string',
-    default: 'MAREFIYAYE',
+    default: identity.name,
     category: 'general',
     label_en: 'Platform name',
     label_am: 'የመድረኩ ስም',
@@ -38,7 +46,7 @@ export default [
   {
     key: 'general.platform_name_am',
     type: 'string',
-    default: 'ማረፊያዬ',
+    default: identity.nameAm,
     category: 'general',
     label_en: 'Platform name (Amharic)',
     label_am: 'የመድረኩ ስም (አማርኛ)',
@@ -48,7 +56,7 @@ export default [
   {
     key: 'general.tagline_en',
     type: 'string',
-    default: "Ethiopia's hybrid home rental marketplace",
+    default: identity.taglineEn,
     category: 'general',
     label_en: 'Tagline (English)',
     label_am: 'መሪ መስመር (እንግሊዝኛ)',
@@ -58,7 +66,7 @@ export default [
   {
     key: 'general.tagline_am',
     type: 'string',
-    default: 'የኢትዮጵያ የተቀናጀ የቤት ኪራይ መድረክ',
+    default: identity.taglineAm,
     category: 'general',
     label_en: 'Tagline (Amharic)',
     label_am: 'መሪ መስመር (አማርኛ)',
@@ -68,7 +76,7 @@ export default [
   {
     key: 'general.support_email',
     type: 'string',
-    default: 'support@marefiyaye.com',
+    default: identity.supportEmail,
     category: 'general',
     label_en: 'Support email',
     label_am: 'የድጋፍ ኢሜይል',
@@ -78,7 +86,7 @@ export default [
   {
     key: 'general.support_phone',
     type: 'string',
-    default: '+251 900 000 000',
+    default: identity.supportPhone,
     category: 'general',
     label_en: 'Support phone',
     label_am: 'የድጋፍ ስልክ',

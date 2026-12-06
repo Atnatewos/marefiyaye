@@ -14,14 +14,24 @@
 //  *     ?furnished=true
 //  *     ?wifi=true
 //  *     ?page=number
+//  *
+//  *   Favorites state: sourced from FavoritesProvider (mounted in root layout),
+//  *   so no per-page favorites fetching is needed here. PropertyCard reads
+//  *   `isFavorite(id)` from the context and renders the heart accordingly.
 //  * ─────────────────────────────────────────────────────────────────────────────
 //  */
 
 // import StaysClient from './_StaysClient.jsx';
 // import { env } from '../../lib/env.js';
 
-// /* ── Fetch ──────────────────────────────────────────────────────────────── */
+// /* ── Fetch listings ──────────────────────────────────────────────────────── */
 
+// /**
+//  * Fetches listings for the current filter set.
+//  *
+//  * @param {URLSearchParams} searchParams
+//  * @returns {Promise<{ listings: object[], meta: object }>}
+//  */
 // async function fetchListings(searchParams) {
 //   const qs = searchParams.toString();
 //   const url = `${env.apiBaseUrl}/listings${qs ? `?${qs}` : ''}`;
@@ -44,10 +54,16 @@
 // export async function generateMetadata({ searchParams }) {
 //   const params = await searchParams;
 //   const city = params.location ? ` in ${params.location}` : '';
-//   const mode = params.mode === 'short' ? ' (Short Stay)' : params.mode === 'long' ? ' (Long Term)' : '';
+//   const mode =
+//     params.mode === 'short'
+//       ? ' (Short Stay)'
+//       : params.mode === 'long'
+//         ? ' (Long Term)'
+//         : '';
 //   return {
 //     title: `Explore stays${city}${mode} — MAREFIYAYE`,
-//     description: 'Browse verified homes for short daily stays or long monthly leases across Ethiopia.',
+//     description:
+//       'Browse verified homes for short daily stays or long monthly leases across Ethiopia.',
 //   };
 // }
 
@@ -56,7 +72,7 @@
 // export default async function StaysPage({ searchParams }) {
 //   const params = await searchParams;
 
-//   /* Convert searchParams to URLSearchParams-compatible strings */
+//   /* Normalize incoming params to a URLSearchParams-compatible set. */
 //   const cleanParams = new URLSearchParams();
 //   if (params.mode) cleanParams.set('mode', params.mode);
 //   if (params.location) cleanParams.set('location', params.location);
@@ -71,6 +87,8 @@
 
 //   return <StaysClient listings={listings} meta={meta} searchSummary={params} />;
 // }
+
+
 
 
 
@@ -121,11 +139,13 @@
  *   Favorites state: sourced from FavoritesProvider (mounted in root layout),
  *   so no per-page favorites fetching is needed here. PropertyCard reads
  *   `isFavorite(id)` from the context and renders the heart accordingly.
+ *   Metadata brand suffix derives from the shared platform config.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
 import StaysClient from './_StaysClient.jsx';
 import { env } from '../../lib/env.js';
+import { platformConfig } from '@marefiyaye/shared/platform';
 
 /* ── Fetch listings ──────────────────────────────────────────────────────── */
 
@@ -164,7 +184,7 @@ export async function generateMetadata({ searchParams }) {
         ? ' (Long Term)'
         : '';
   return {
-    title: `Explore stays${city}${mode} — MAREFIYAYE`,
+    title: `Explore stays${city}${mode} — ${platformConfig.identity.name}`,
     description:
       'Browse verified homes for short daily stays or long monthly leases across Ethiopia.',
   };
