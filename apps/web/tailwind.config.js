@@ -9,11 +9,13 @@
  *   appear here — everything resolves through CSS custom properties so the
  *   admin panel can re-theme the entire site at runtime.
  *
- *   The `rgb(var(--color-*) / <alpha-value>)` pattern is the correct way to
- *   support Tailwind's alpha modifiers (e.g. `bg-brand-500/50`).
+ *   IMPORTANT: Semantic colors (`bg`, `fg`, `border`, etc.) do NOT use the
+ *   `<alpha-value>` placeholder. Tailwind's `bg-bg` utility collides with
+ *   the `bg` color name, and the `<alpha-value>` substitution silently
+ *   fails for these names in v3 — rendering as transparent.
  *
- *   Every color maps to a token in tokens.css. Add a new token → map it
- *   here → use the utility. No component ever hardcodes a color value.
+ *   For alpha support (e.g., `bg-brand-500/50`), use the brand/neutral
+ *   scales — those DO use `<alpha-value>` and work correctly.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -30,7 +32,7 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        /* ── Brand (full 50–900 scale) ── */
+        /* ── Brand (full 50–900 scale, alpha-aware) ── */
         brand: {
           50:  'rgb(var(--color-brand-50)  / <alpha-value>)',
           100: 'rgb(var(--color-brand-100) / <alpha-value>)',
@@ -44,7 +46,7 @@ module.exports = {
           900: 'rgb(var(--color-brand-900) / <alpha-value>)',
         },
 
-        /* ── Neutral scale ── */
+        /* ── Neutral scale (alpha-aware) ── */
         neutral: {
           50:  'rgb(var(--color-neutral-50)  / <alpha-value>)',
           100: 'rgb(var(--color-neutral-100) / <alpha-value>)',
@@ -60,40 +62,41 @@ module.exports = {
           950: 'rgb(var(--color-neutral-950) / <alpha-value>)',
         },
 
-          /* ── Status colors (background + foreground pairs) ── */
+        /* ── Favorite heart (Airbnb red, alpha-aware) ── */
         favorite: {
-          DEFAULT: 'rgb(var(--color-favorite) / <alpha-value>)',
+          DEFAULT: 'rgb(var(--color-favorite)      / <alpha-value>)',
+          dark:    'rgb(var(--color-favorite-dark) / <alpha-value>)',
         },
 
-        /* ── Semantic surface colors ── */
-        bg:          'rgb(var(--color-bg)          / <alpha-value>)',
-        fg:          'rgb(var(--color-fg)          / <alpha-value>)',
-        muted:       'rgb(var(--color-muted)       / <alpha-value>)',
-        border:      'rgb(var(--color-border)      / <alpha-value>)',
-        ring:        'rgb(var(--color-ring)        / <alpha-value>)',
-        overlay:     'rgb(var(--color-overlay)     / <alpha-value>)',
-        placeholder: 'rgb(var(--color-placeholder) / <alpha-value>)',
+        /* ── Semantic surface colors (NO alpha — avoids collision) ── */
+        bg:          'rgb(var(--color-bg))',
+        fg:          'rgb(var(--color-fg))',
+        muted:       'rgb(var(--color-muted))',
+        border:      'rgb(var(--color-border))',
+        ring:        'rgb(var(--color-ring))',
+        overlay:     'rgb(var(--color-overlay))',
+        placeholder: 'rgb(var(--color-placeholder))',
 
-        /* ── Status colors (background + foreground pairs) ── */
+        /* ── Status colors (NO alpha for bg/fg, alpha for DEFAULT) ── */
         success: {
           DEFAULT: 'rgb(var(--color-success)    / <alpha-value>)',
-          bg:      'rgb(var(--color-success-bg) / <alpha-value>)',
-          fg:      'rgb(var(--color-success-fg) / <alpha-value>)',
+          bg:      'rgb(var(--color-success-bg))',
+          fg:      'rgb(var(--color-success-fg))',
         },
         warning: {
           DEFAULT: 'rgb(var(--color-warning)    / <alpha-value>)',
-          bg:      'rgb(var(--color-warning-bg) / <alpha-value>)',
-          fg:      'rgb(var(--color-warning-fg) / <alpha-value>)',
+          bg:      'rgb(var(--color-warning-bg))',
+          fg:      'rgb(var(--color-warning-fg))',
         },
         danger: {
           DEFAULT: 'rgb(var(--color-danger)     / <alpha-value>)',
-          bg:      'rgb(var(--color-danger-bg)  / <alpha-value>)',
-          fg:      'rgb(var(--color-danger-fg)  / <alpha-value>)',
+          bg:      'rgb(var(--color-danger-bg))',
+          fg:      'rgb(var(--color-danger-fg))',
         },
         info: {
           DEFAULT: 'rgb(var(--color-info)       / <alpha-value>)',
-          bg:      'rgb(var(--color-info-bg)    / <alpha-value>)',
-          fg:      'rgb(var(--color-info-fg)    / <alpha-value>)',
+          bg:      'rgb(var(--color-info-bg))',
+          fg:      'rgb(var(--color-info-fg))',
         },
       },
 

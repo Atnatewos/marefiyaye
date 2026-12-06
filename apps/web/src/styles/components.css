@@ -135,3 +135,46 @@
   box-shadow: 0 0 0 3px rgb(var(--color-ring) / 0.35);
   border-radius: var(--radius-sm);
 }
+
+
+/* ── Brutal fallback for semantic surface colors ──────────────────────────
+   These overrides guarantee that `bg-bg`, `bg-fg`, etc. always render with
+   a valid color, even if Tailwind's `<alpha-value>` substitution fails.
+   The `!important` is intentional — this is a safety net for a known
+   Tailwind v3 + CSS variable interaction bug.
+   ─────────────────────────────────────────────────────────────────────── */
+
+.bg-bg {
+  background-color: rgb(var(--color-bg, 255 255 255)) !important;
+}
+.dark .bg-bg {
+  background-color: rgb(var(--color-bg, 20 20 20)) !important;
+}
+
+.bg-fg {
+  background-color: rgb(var(--color-fg, 23 23 23)) !important;
+}
+.dark .bg-fg {
+  background-color: rgb(var(--color-fg, 245 245 245)) !important;
+}
+
+.bg-muted {
+  background-color: rgb(var(--color-muted, 115 115 115)) !important;
+}
+
+.bg-border {
+  background-color: rgb(var(--color-border, 229 229 229)) !important;
+}
+
+.bg-success-bg {
+  background-color: rgb(var(--color-success-bg, 240 253 244)) !important;
+}
+.bg-warning-bg {
+  background-color: rgb(var(--color-warning-bg, 255 251 235)) !important;
+}
+.bg-danger-bg {
+  background-color: rgb(var(--color-danger-bg, 254 242 242)) !important;
+}
+.bg-info-bg {
+  background-color: rgb(var(--color-info-bg, 239 246 255)) !important;
+}

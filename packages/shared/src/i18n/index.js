@@ -3,36 +3,8 @@
  * MAREFIYAYE — i18n Single Source of Truth
  * Path: packages/shared/src/i18n/index.js
  *
- * Purpose:
- *   Central registry for every translatable string in the platform.
- *   Provides synchronous and asynchronous translation utilities consumed by:
- *     - apps/api  (renders notifications in the user's preferred language)
- *     - apps/web  (builds the I18nContext for the entire UI)
- *
- * Architecture:
- *   - LANGUAGES : the ONLY registry of supported languages.
- *   - NAMESPACES : the ONLY registry of namespace files.
- *   - loadLangStatic() : explicit static imports (webpack-compatible).
- *   - flattenObject() : recursive flattener (supports flat + nested files).
- *
- * How to add a language (2 steps):
- *   1. Add an entry to LANGUAGES.
- *   2. Add a `case '<code>'` block in loadLangStatic() loading the same
- *      list of namespace files as other languages.
- *   Then create `locales/<code>/<namespace>.js` files — one per namespace.
- *
- * How to add a namespace (2 steps):
- *   1. Add the namespace string to NAMESPACES.
- *   2. Add one `namespace: (await import(...)).default` line to every
- *      `case` block in loadLangStatic().
- *   Then create the file in every `locales/<lang>/` folder.
- *
- * Guarantees:
- *   - Missing keys return the raw key (debuggable, never throws).
- *   - Overrides (admin-edited strings) always win over bundled defaults.
- *   - Dictionary is built once per language per process and cached.
- *   - Supports both flat ('admin.title') and nested ({ admin: { title } })
- *     locale file formats — flattened recursively at load time.
+ * Supported languages: en, am, om, ti
+ * Adding a language: add LANGUAGES entry + case block + create folder.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -55,6 +27,22 @@ export const LANGUAGES = Object.freeze({
     font: 'Noto Sans Ethiopic',
     flag: '🇪🇹',
   },
+  om: {
+    code: 'om',
+    label: 'Oromo',
+    nativeLabel: 'Afaan Oromoo',
+    dir: 'ltr',
+    font: 'Plus Jakarta Sans',
+    flag: '🇪🇹',
+  },
+  ti: {
+    code: 'ti',
+    label: 'Tigrinya',
+    nativeLabel: 'ትግርኛ',
+    dir: 'ltr',
+    font: 'Noto Sans Ethiopic',
+    flag: '🇪🇷',
+  },
 });
 
 export const SUPPORTED_LANGUAGES = Object.freeze(Object.keys(LANGUAGES));
@@ -75,46 +63,30 @@ export const NAMESPACES = Object.freeze([
   'validation',
 ]);
 
-/* ── Static Loaders (Webpack-Compatible) ─────────────────────────────────── */
+/* ── Static Loaders ──────────────────────────────────────────────────────── */
 
 /**
- * Resolves the namespace files for a language by dynamic import.
- * Explicit static imports here are required for webpack/Next.js to bundle
- * the locale files. A dynamic template literal would fail at build time.
+ * Resolves a language's namespace map by importing its per-language
+ * index.js. Each index.js is a static import chain — webpack bundles
+ * every namespace file inside it automatically.
  *
- * @param {string} lang - language code ('en' | 'am')
+ * IMPORTANT: Each `case` MUST have its own `return` and no fall-through.
+ * A missing `return` in one case will silently load the next case's
+ * dictionary — a classic JavaScript switch-statement bug.
+ *
+ * @param {string} lang
  * @returns {Promise<Record<string, object> | null>}
  */
 async function loadLangStatic(lang) {
   switch (lang) {
     case 'en':
-      return {
-        common: (await import('./locales/en/common.js')).default,
-        home: (await import('./locales/en/home.js')).default,
-        listings: (await import('./locales/en/listings.js')).default,
-        booking: (await import('./locales/en/booking.js')).default,
-        bookings: (await import('./locales/en/bookings.js')).default,
-        auth: (await import('./locales/en/auth.js')).default,
-        admin: (await import('./locales/en/admin.js')).default,
-        errors: (await import('./locales/en/errors.js')).default,
-        notifications: (await import('./locales/en/notifications.js')).default,
-        validation: (await import('./locales/en/validation.js')).default,
-      };
-
+      return (await import('./locales/en/index.js')).default;
     case 'am':
-      return {
-        common: (await import('./locales/am/common.js')).default,
-        home: (await import('./locales/am/home.js')).default,
-        listings: (await import('./locales/am/listings.js')).default,
-        booking: (await import('./locales/am/booking.js')).default,
-        bookings: (await import('./locales/am/bookings.js')).default,
-        auth: (await import('./locales/am/auth.js')).default,
-        admin: (await import('./locales/am/admin.js')).default,
-        errors: (await import('./locales/am/errors.js')).default,
-        notifications: (await import('./locales/am/notifications.js')).default,
-        validation: (await import('./locales/am/validation.js')).default,
-      };
-
+      return (await import('./locales/am/index.js')).default;
+    case 'om':
+      return (await import('./locales/om/index.js')).default;
+    case 'ti':
+      return (await import('./locales/ti/index.js')).default;
     default:
       return null;
   }
@@ -131,10 +103,6 @@ function resolveCode(code) {
   return isSupportedLanguage(code) ? code : DEFAULT_LANGUAGE;
 }
 
-/**
- * Recursively flattens a nested object into dot-notation keys.
- * Compatible with both legacy flat files and clean nested files.
- */
 function flattenObject(obj, prefix = '') {
   const result = {};
   for (const [key, value] of Object.entries(obj)) {
@@ -153,9 +121,6 @@ function flattenObject(obj, prefix = '') {
   return result;
 }
 
-/**
- * Merges every namespace dictionary into a single flat map.
- */
 function flattenNamespaces(namespaceMap) {
   const merged = {};
   for (const namespace of NAMESPACES) {

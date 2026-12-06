@@ -8,19 +8,13 @@
 //  *     - current language (persisted to cookie)
 //  *     - language switching (safe, cookie-aware)
 //  *     - `t(key, vars?, fallback?)` translator function
+//  *     - `dir` metadata for RTL-aware components
 //  *
-//  *   Design:
-//  *     The translator is loaded ASYNCHRONOUSLY on mount and whenever the
-//  *     language changes. During the brief window before the dictionary is
-//  *     ready, `t(key)` returns the key itself (visible fallback — never
-//  *     throws, never returns undefined).
-//  *
-//  *   Why async:
-//  *     The bundled dictionary is loaded via dynamic imports to keep the
-//  *     client bundle small — a user only downloads the strings for their
-//  *     chosen language. The tradeoff is a microtask delay on mount.
-//  *     Returning the raw key during that delay is the standard pattern
-//  *     (see react-i18next, next-intl).
+//  * Design:
+//  *   The translator is loaded ASYNCHRONOUSLY on mount and whenever the
+//  *   language changes. During the brief window before the dictionary is
+//  *   ready, `t(key)` returns the key itself (visible fallback — never
+//  *   throws, never returns undefined).
 //  * ─────────────────────────────────────────────────────────────────────────────
 //  */
 
@@ -36,6 +30,7 @@
 // } from 'react';
 // import {
 //   getTranslatorAsync,
+//   getLanguageMeta,
 //   isSupportedLanguage,
 //   listLanguages,
 //   DEFAULT_LANGUAGE,
@@ -74,14 +69,14 @@
 
 //   /* Fallback translator — returns the key itself. Replaced once the real
 //      translator is loaded from the dictionary. This never crashes the tree. */
-//   const [translator, setTranslator] = useState(
-//     () => (key) => key
-//   );
+//   const [translator, setTranslator] = useState(() => (key) => key);
 
-//   /* Sync <html lang> for accessibility + Ethiopic font switching */
+//   /* Sync <html lang> and <html dir> for accessibility + RTL switching */
 //   useEffect(() => {
 //     if (typeof document !== 'undefined') {
+//       const meta = getLanguageMeta(lang);
 //       document.documentElement.lang = lang;
+//       document.documentElement.dir = meta.dir;
 //     }
 //   }, [lang]);
 
@@ -109,16 +104,17 @@
 //     writeLangCookie(next);
 //   }, []);
 
-//   const value = useMemo(
-//     () => ({
+//   const value = useMemo(() => {
+//     const meta = getLanguageMeta(lang);
+//     return {
 //       lang,
 //       setLang,
 //       t: translator,
-//       dir: 'ltr',
+//       dir: meta.dir,       /* ← real direction, not hardcoded */
+//       meta,                 /* full meta (label, nativeLabel, font, flag) */
 //       availableLangs: listLanguages(),
-//     }),
-//     [lang, setLang, translator]
-//   );
+//     };
+//   }, [lang, setLang, translator]);
 
 //   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 // }
@@ -150,6 +146,16 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
 /**
  * ─────────────────────────────────────────────────────────────────────────────
  * MAREFIYAYE WEB — I18n Context
@@ -158,15 +164,15 @@
  * Purpose:
  *   Provides translation to every client component. Handles:
  *     - current language (persisted to cookie)
- *     - language switching (safe, cookie-aware)
+ *     - language switching (safe, cookie-aware + page refresh)
  *     - `t(key, vars?, fallback?)` translator function
  *     - `dir` metadata for RTL-aware components
  *
  * Design:
- *   The translator is loaded ASYNCHRONOUSLY on mount and whenever the
- *   language changes. During the brief window before the dictionary is
- *   ready, `t(key)` returns the key itself (visible fallback — never
- *   throws, never returns undefined).
+ *   - The translator is loaded ASYNCHRONOUSLY on mount and whenever the
+ *     language changes.
+ *   - After a language switch, `router.refresh()` re-renders the server
+ *     components with the new language, avoiding hydration mismatches.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -180,6 +186,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   getTranslatorAsync,
   getLanguageMeta,
@@ -193,34 +200,29 @@ const COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1 year
 
 const I18nContext = createContext(null);
 
-/**
- * Reads the language cookie from `document.cookie`.
- * Returns null during SSR.
- * @returns {string|null}
- */
+/* ── Helpers ─────────────────────────────────────────────────────────────── */
+
 function readLangCookie() {
   if (typeof document === 'undefined') return null;
   const match = document.cookie.match(new RegExp(`(?:^|; )${COOKIE_NAME}=([^;]*)`));
   return match ? decodeURIComponent(match[1]) : null;
 }
 
-/**
- * Persists the chosen language to a long-lived cookie.
- * @param {string} lang
- */
 function writeLangCookie(lang) {
   if (typeof document === 'undefined') return;
   document.cookie = `${COOKIE_NAME}=${lang}; path=/; max-age=${COOKIE_MAX_AGE}; samesite=lax`;
 }
 
+/* ── Provider ────────────────────────────────────────────────────────────── */
+
 export function I18nProvider({ initialLang, children }) {
+  const router = useRouter();
+
   const [lang, setLangState] = useState(() => {
     if (isSupportedLanguage(initialLang)) return initialLang;
     return DEFAULT_LANGUAGE;
   });
 
-  /* Fallback translator — returns the key itself. Replaced once the real
-     translator is loaded from the dictionary. This never crashes the tree. */
   const [translator, setTranslator] = useState(() => (key) => key);
 
   /* Sync <html lang> and <html dir> for accessibility + RTL switching */
@@ -241,7 +243,6 @@ export function I18nProvider({ initialLang, children }) {
         if (!cancelled) setTranslator(() => fn);
       })
       .catch(() => {
-        /* Load failure → keep the fallback (raw key) */
         if (!cancelled) setTranslator(() => (key) => key);
       });
 
@@ -250,11 +251,25 @@ export function I18nProvider({ initialLang, children }) {
     };
   }, [lang]);
 
-  const setLang = useCallback((next) => {
-    if (!isSupportedLanguage(next)) return;
-    setLangState(next);
-    writeLangCookie(next);
-  }, []);
+  /**
+   * Switches the language, persists to cookie, and triggers a server refresh.
+   *
+   * Why `router.refresh()`:
+   *   Without it, the server-rendered HTML stays in the old language until
+   *   the user manually reloads. This causes a hydration mismatch where the
+   *   client thinks it's in Amharic but the DOM shows Oromo (or vice versa).
+   *   `router.refresh()` re-fetches the server components with the new cookie,
+   *   so the DOM and context stay in sync.
+   */
+  const setLang = useCallback(
+    (next) => {
+      if (!isSupportedLanguage(next)) return;
+      setLangState(next);
+      writeLangCookie(next);
+      router.refresh();
+    },
+    [router]
+  );
 
   const value = useMemo(() => {
     const meta = getLanguageMeta(lang);
@@ -262,14 +277,16 @@ export function I18nProvider({ initialLang, children }) {
       lang,
       setLang,
       t: translator,
-      dir: meta.dir,       /* ← real direction, not hardcoded */
-      meta,                 /* full meta (label, nativeLabel, font, flag) */
+      dir: meta.dir,
+      meta,
       availableLangs: listLanguages(),
     };
   }, [lang, setLang, translator]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
+
+/* ── Hook ────────────────────────────────────────────────────────────────── */
 
 export function useI18n() {
   const ctx = useContext(I18nContext);
