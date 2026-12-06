@@ -1,0 +1,1360 @@
+#################################################################################
+# MERGED FILES FOR: login-debug
+# Generated: Sun,  6 Dec, 2026 11:51:20 PM
+# Files requested: 5
+# Repository root: /c/Users/Dell/OneDrive/Documents/Coding/HOME/marefiyaye
+#################################################################################
+
+================================================================================
+>>> FILE [1/5]: apps/api/src/db/pool.js (327 lines)
+================================================================================
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MAREFIYAYE API — PostgreSQL Connection Pool
+ * Path: apps/api/src/db/pool.js
+ *
+ * Purpose:
+ *   Shared `pg.Pool` for the entire API process. Hardened for Neon free tier:
+ *     - Small pool (2–5) to stay within Neon's per-project connection cap
+ *     - Long connection timeout so slow cold-starts still succeed
+ *     - Short idle timeout so Neon can reclaim connections proactively
+ *     - Automatic retry ONCE on transient errors (timeout, ECONNRESET)
+ *     - Statement timeout prevents runaway queries
+ *
+ * Why these specific values:
+ *   Neon's free tier allows ~10 concurrent connections shared across all
+ *   consumers. Pools larger than 5 routinely exhaust that budget and cause
+ *   "Connection terminated due to connection timeout" errors — the DB refuses
+ *   the connection, not the network. Keeping the pool small + connection
+ *   timeout generous is the standard mitigation.
+ *
+ * Guarantees:
+ *   - Every query uses parameterized placeholders ($1, $2, …).
+ *   - Transient errors retry once with 500ms backoff.
+ *   - Non-transient errors surface immediately.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import pg from 'pg';
+import config from '../config/env.js';
+import { logger } from '../utils/logger.js';
+
+const { Pool } = pg;
+
+/* ── Constants ───────────────────────────────────────────────────────────── */
+
+/** Delay before retrying a failed query (ms). */
+const RETRY_DELAY_MS = 500;
+
+/** Conservative pool max — overrides config.db.poolMax if larger. */
+const SAFE_POOL_MAX = 5;
+
+/** Conservative pool min — Neon free tier prefers fewer persistent conns. */
+const SAFE_POOL_MIN = 1;
+
+/** Connection timeout — Neon cold starts can take 8–10s. */
+const SAFE_CONNECTION_TIMEOUT_MS = 15_000;
+
+/** Idle timeout — release connections quickly so Neon can reclaim them. */
+const SAFE_IDLE_TIMEOUT_MS = 10_000;
+
+/** Per-statement timeout — prevents runaway queries blocking the pool. */
+const SAFE_STATEMENT_TIMEOUT_MS = 30_000;
+
+/* ── Transient error detection ──────────────────────────────────────────── */
+
+/**
+ * Postgres / network error codes that indicate a transient connection issue.
+ * Safe to retry once — the query never committed.
+ *
+ * @see https://www.postgresql.org/docs/current/errcodes-appendix.html
+ */
+const TRANSIENT_PG_CODES = new Set([
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'ETIMEDOUT',
+  'EPIPE',
+  '57P01',
+  '57P02',
+  '57P03',
+]);
+
+/**
+ * Substring matchers for transient error messages. Catches Neon-specific
+ * messages that use a non-standard code.
+ */
+const TRANSIENT_MESSAGES = [
+  'connection terminated',
+  'connection timeout',
+  'client has encountered a connection error',
+  'server closed the connection',
+  'connection ended',
+];
+
+/**
+ * Returns true if the error is worth retrying.
+ *
+ * @param {Error & { code?: string }} err
+ * @returns {boolean}
+ */
+function isTransient(err) {
+  if (!err) return false;
+  if (err.code && TRANSIENT_PG_CODES.has(err.code)) return true;
+  const msg = String(err.message || '').toLowerCase();
+  return TRANSIENT_MESSAGES.some((phrase) => msg.includes(phrase));
+}
+
+/**
+ * Sleeps for the given number of milliseconds.
+ *
+ * @param {number} ms
+ * @returns {Promise<void>}
+ */
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/* ── Pool instance ──────────────────────────────────────────────────────── */
+
+/**
+ * Effective pool size — capped for Neon free tier safety.
+ * Config values above SAFE_POOL_MAX are silently reduced with a warning.
+ */
+const effectiveMax = Math.min(config.db.poolMax, SAFE_POOL_MAX);
+const effectiveMin = Math.min(config.db.poolMin, SAFE_POOL_MIN);
+
+if (config.db.poolMax > SAFE_POOL_MAX) {
+  logger.warn('[db] pool max reduced for Neon safety', {
+    requested: config.db.poolMax,
+    applied: effectiveMax,
+  });
+}
+
+const poolConfig = {
+  connectionString: config.db.url,
+  min: effectiveMin,
+  max: effectiveMax,
+  idleTimeoutMillis: SAFE_IDLE_TIMEOUT_MS,
+  connectionTimeoutMillis: SAFE_CONNECTION_TIMEOUT_MS,
+  /* Per-statement timeout — Postgres will cancel after this */
+  statement_timeout: SAFE_STATEMENT_TIMEOUT_MS,
+  /* Prevent Neon from closing sockets mid-query */
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10_000,
+};
+
+if (config.db.ssl) {
+  poolConfig.ssl = { rejectUnauthorized: false };
+}
+
+export const pool = new Pool(poolConfig);
+
+/* ── Pool event logging ──────────────────────────────────────────────────── */
+
+/**
+ * Logs each new client — useful for measuring pool churn in dev.
+ */
+pool.on('connect', () => {
+  logger.debug('[db] new client connected to pool');
+});
+
+/**
+ * Logs each client acquisition.
+ */
+pool.on('acquire', () => {
+  logger.debug('[db] client acquired');
+});
+
+/**
+ * Logs each client removal.
+ */
+pool.on('remove', () => {
+  logger.debug('[db] client removed from pool');
+});
+
+/**
+ * Logs idle client errors. These are usually recoverable — pg-pool
+ * transparently replaces the client on next acquire.
+ */
+pool.on('error', (err) => {
+  logger.error('[db] idle client error', {
+    message: err.message,
+    code: err.code,
+  });
+});
+
+/* ── Public query helper ─────────────────────────────────────────────────── */
+
+/**
+ * Executes a single query. Retries ONCE on transient connection errors.
+ *
+ * @param {string} text    - SQL with $1, $2 placeholders
+ * @param {Array} [params] - parameter values
+ * @returns {Promise<import('pg').QueryResult>}
+ */
+export async function query(text, params) {
+  const start = Date.now();
+  try {
+    const result = await pool.query(text, params);
+    logger.debug('[db] query', { durationMs: Date.now() - start, rows: result.rowCount });
+    return result;
+  } catch (err) {
+    if (!isTransient(err)) {
+      logger.error('[db] query failed', {
+        message: err.message,
+        code: err.code,
+        text: text?.slice(0, 120),
+      });
+      throw err;
+    }
+
+    logger.warn('[db] transient error — retrying once', {
+      message: err.message,
+      code: err.code,
+      backoffMs: RETRY_DELAY_MS,
+    });
+    await sleep(RETRY_DELAY_MS);
+
+    try {
+      const retryStart = Date.now();
+      const result = await pool.query(text, params);
+      logger.debug('[db] query (retried)', {
+        durationMs: Date.now() - retryStart,
+        rows: result.rowCount,
+      });
+      return result;
+    } catch (retryErr) {
+      logger.error('[db] query failed after retry', {
+        message: retryErr.message,
+        code: retryErr.code,
+        text: text?.slice(0, 120),
+      });
+      throw retryErr;
+    }
+  }
+}
+
+/* ── Transactions ────────────────────────────────────────────────────────── */
+
+/**
+ * Runs a callback inside a transaction. Retries ONCE on transient errors
+ * (entire transaction retried — safe because nothing was committed).
+ *
+ * @template T
+ * @param {(client: { query: (text: string, params?: Array) => Promise<import('pg').QueryResult> }) => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export async function withTransaction(fn) {
+  const attempt = async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const wrapped = { query: (text, params) => client.query(text, params) };
+      const result = await fn(wrapped);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackErr) {
+        logger.error('[db] rollback failed', { message: rollbackErr.message });
+      }
+      throw err;
+    } finally {
+      client.release();
+    }
+  };
+
+  try {
+    return await attempt();
+  } catch (err) {
+    if (isTransient(err)) {
+      logger.warn('[db] transient transaction error — retrying once', {
+        message: err.message,
+        code: err.code,
+      });
+      await sleep(RETRY_DELAY_MS);
+      return attempt();
+    }
+    throw err;
+  }
+}
+
+/* ── Health & warmup ─────────────────────────────────────────────────────── */
+
+/**
+ * Verifies the pool can talk to the database. Retries the check up to 3
+ * times with 1s backoff so cold Neon starts succeed.
+ *
+ * @returns {Promise<boolean>}
+ */
+export async function healthCheck() {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await pool.query('SELECT 1');
+      return true;
+    } catch (err) {
+      logger.warn('[db] health check attempt ' + attempt + ' failed', {
+        message: err.message,
+        code: err.code,
+      });
+      if (attempt < 3) await sleep(1000);
+    }
+  }
+  logger.error('[db] health check failed after 3 attempts');
+  return false;
+}
+
+/**
+ * Warms up the pool by acquiring a connection and running a trivial query.
+ * Called once at boot so the first real request doesn't pay the cold-start
+ * cost.
+ *
+ * @returns {Promise<boolean>}
+ */
+export async function warmup() {
+  try {
+    const start = Date.now();
+    await pool.query('SELECT 1');
+    logger.info('[db] pool warmed up', { durationMs: Date.now() - start });
+    return true;
+  } catch (err) {
+    logger.warn('[db] pool warmup failed', {
+      message: err.message,
+      code: err.code,
+    });
+    return false;
+  }
+}
+
+/**
+ * Gracefully drains the pool. Called on process shutdown.
+ */
+export async function closePool() {
+  logger.info('[db] closing pool');
+  await pool.end();
+}
+
+export default pool;
+================================================================================
+<<< END FILE [1/5]: apps/api/src/db/pool.js
+================================================================================
+
+================================================================================
+>>> FILE [2/5]: apps/api/src/config/env.js (181 lines)
+================================================================================
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MAREFIYAYE API — Environment Loader
+ * Path: apps/api/src/config/env.js
+ *
+ * Purpose:
+ *   Single source of truth for every environment variable in the API.
+ *   Loads `.env.local` (dev) or `.env` (production), validates every value
+ *   with Zod, and exports a frozen typed config object.
+ *
+ * Rules:
+ *   - NOTHING in the API reads `process.env` directly except this file.
+ *   - Missing or malformed env vars cause an immediate, descriptive crash
+ *     at boot — fail fast, fail loud.
+ *   - All defaults documented here mirror `.env.example`.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+/* ── Resolve app root regardless of CWD ──────────────────────────────────── */
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const APP_ROOT = path.resolve(__dirname, '..', '..');
+
+/* ── Load .env.local (dev) or .env (prod) ────────────────────────────────── */
+
+const envLocalPath = path.join(APP_ROOT, '.env.local');
+const envPath = path.join(APP_ROOT, '.env');
+
+if (fs.existsSync(envLocalPath)) {
+  dotenv.config({ path: envLocalPath });
+} else if (fs.existsSync(envPath)) {
+  dotenv.config({ path: envPath });
+}
+
+/* ── Schema ──────────────────────────────────────────────────────────────── */
+
+const booleanFromString = z
+  .union([z.boolean(), z.string()])
+  .transform((value) => {
+    if (typeof value === 'boolean') return value;
+    return ['1', 'true', 'yes', 'on'].includes(value.toLowerCase());
+  });
+
+const envSchema = z.object({
+  /* ── Runtime ── */
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+
+  /* ── API ── */
+  API_PORT: z.coerce.number().int().min(1).max(65535).default(5000),
+  API_ORIGIN: z.string().url().default('http://localhost:5000'),
+  WEB_ORIGIN: z.string().url().default('http://localhost:3000'),
+
+  /* ── Database ── */
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+  DATABASE_SSL: booleanFromString.default(true),
+  DATABASE_POOL_MIN: z.coerce.number().int().min(0).default(2),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).default(10),
+  DATABASE_IDLE_TIMEOUT_MS: z.coerce.number().int().min(0).default(30_000),
+  DATABASE_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(0).default(5_000),
+
+  /* ── JWT ── */
+  JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be ≥ 32 chars'),
+  JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be ≥ 32 chars'),
+  JWT_ACCESS_EXPIRES: z.string().default('15m'),
+  JWT_REFRESH_EXPIRES: z.string().default('7d'),
+  JWT_ISSUER: z.string().default('marefiyaye'),
+
+  /* ── Cookies ── */
+  COOKIE_SECURE: booleanFromString.default(false),
+  COOKIE_SAME_SITE: z.enum(['strict', 'lax', 'none']).default('lax'),
+  COOKIE_DOMAIN: z.string().default(''),
+
+  /* ── Admin Bootstrap ── */
+  ADMIN_EMAIL: z.string().email('ADMIN_EMAIL must be a valid email'),
+  ADMIN_PASSWORD: z.string().min(8, 'ADMIN_PASSWORD must be ≥ 8 chars'),
+  ADMIN_FULL_NAME: z.string().min(2).default('Marefiyaye Admin'),
+  ADMIN_PHONE: z.string().default(''),
+
+  /* ── Rate Limiting ── */
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(15 * 60 * 1000),
+  RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).default(100),
+
+  /* ── Cloudinary ── */
+  CLOUDINARY_CLOUD_NAME: z.string().min(1, 'CLOUDINARY_CLOUD_NAME is required'),
+  CLOUDINARY_API_KEY: z.string().min(1, 'CLOUDINARY_API_KEY is required'),
+  CLOUDINARY_API_SECRET: z.string().min(1, 'CLOUDINARY_API_SECRET is required'),
+  CLOUDINARY_FOLDER: z.string().default('marefiyaye'),
+  CLOUDINARY_UPLOAD_PRESET: z.string().default('unsigned'),
+
+  /* ── Uploads ── */
+  UPLOAD_MAX_FILE_SIZE_MB: z.coerce.number().int().min(1).max(50).default(5),
+
+  /* ── Logging ── */
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+});
+
+/* ── Validate ────────────────────────────────────────────────────────────── */
+
+const parseResult = envSchema.safeParse(process.env);
+
+if (!parseResult.success) {
+  const issues = parseResult.error.issues
+    .map((issue) => `  • ${issue.path.join('.')}: ${issue.message}`)
+    .join('\n');
+
+  // Use raw console — logger itself may depend on env.
+  console.error('\n[config/env] ❌ Invalid environment configuration:\n');
+  console.error(issues);
+  console.error('\n[config/env] Check apps/api/.env.example for the full contract.\n');
+  process.exit(1);
+}
+
+const raw = parseResult.data;
+
+/* ── Derived / frozen config export ──────────────────────────────────────── */
+
+export const config = Object.freeze({
+  app: {
+    env: raw.NODE_ENV,
+    isDev: raw.NODE_ENV === 'development',
+    isProd: raw.NODE_ENV === 'production',
+    isTest: raw.NODE_ENV === 'test',
+  },
+  api: {
+    port: raw.API_PORT,
+    origin: raw.API_ORIGIN,
+    webOrigin: raw.WEB_ORIGIN,
+  },
+  db: {
+    url: raw.DATABASE_URL,
+    ssl: raw.DATABASE_SSL,
+    poolMin: raw.DATABASE_POOL_MIN,
+    poolMax: raw.DATABASE_POOL_MAX,
+    idleTimeoutMs: raw.DATABASE_IDLE_TIMEOUT_MS,
+    connectionTimeoutMs: raw.DATABASE_CONNECTION_TIMEOUT_MS,
+  },
+  jwt: {
+    accessSecret: raw.JWT_ACCESS_SECRET,
+    refreshSecret: raw.JWT_REFRESH_SECRET,
+    accessExpires: raw.JWT_ACCESS_EXPIRES,
+    refreshExpires: raw.JWT_REFRESH_EXPIRES,
+    issuer: raw.JWT_ISSUER,
+  },
+  cookie: {
+    secure: raw.COOKIE_SECURE,
+    sameSite: raw.COOKIE_SAME_SITE,
+    domain: raw.COOKIE_DOMAIN || undefined,
+  },
+  admin: {
+    email: raw.ADMIN_EMAIL,
+    password: raw.ADMIN_PASSWORD,
+    fullName: raw.ADMIN_FULL_NAME,
+    phone: raw.ADMIN_PHONE || null,
+  },
+  rateLimit: {
+    windowMs: raw.RATE_LIMIT_WINDOW_MS,
+    max: raw.RATE_LIMIT_MAX_REQUESTS,
+  },
+  cloudinary: {
+    cloudName: raw.CLOUDINARY_CLOUD_NAME,
+    apiKey: raw.CLOUDINARY_API_KEY,
+    apiSecret: raw.CLOUDINARY_API_SECRET,
+    folder: raw.CLOUDINARY_FOLDER,
+    uploadPreset: raw.CLOUDINARY_UPLOAD_PRESET,
+  },
+  uploads: {
+    maxFileSizeMb: raw.UPLOAD_MAX_FILE_SIZE_MB,
+    maxFileSizeBytes: raw.UPLOAD_MAX_FILE_SIZE_MB * 1024 * 1024,
+  },
+  logging: {
+    level: raw.LOG_LEVEL,
+  },
+});
+
+export default config;
+================================================================================
+<<< END FILE [2/5]: apps/api/src/config/env.js
+================================================================================
+
+================================================================================
+>>> FILE [3/5]: apps/api/src/services/auth.service.js (338 lines)
+================================================================================
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MAREFIYAYE API — Auth Service
+ * Path: apps/api/src/services/auth.service.js
+ *
+ * Purpose:
+ *   Business logic for every auth flow:
+ *     - register / login / logout
+ *     - refresh (rotate refresh token)
+ *     - impersonate / stop impersonation
+ *     - change password
+ *
+ *   Service layer is database-aware but HTTP-agnostic. Cookie setting and
+ *   response formatting happen in the controller.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import dayjs from 'dayjs';
+import config from '../config/env.js';
+import { AppError } from '../middleware/error.middleware.js';
+import { logger } from '../utils/logger.js';
+import { hashPassword, verifyPassword } from '../utils/password.js';
+import {
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+  hashRefreshToken,
+} from '../utils/jwt.js';
+import userModel from '../models/user.model.js';
+import refreshTokenModel from '../models/refreshToken.model.js';
+import { ROLES, USER_STATUS } from '@marefiyaye/shared/constants';
+
+/* ── Helpers ─────────────────────────────────────────────────────────────── */
+
+/**
+ * Parses a `signRefreshToken` TTL string like `"7d"` into a Date.
+ * Falls back to 7 days on parse failure.
+ *
+ * @param {string} expiresIn
+ * @returns {Date}
+ */
+function computeRefreshExpiry(expiresIn) {
+  const parts = /^(\d+)([smhd])$/.exec(expiresIn);
+  if (!parts) return dayjs().add(7, 'day').toDate();
+  const value = Number(parts[1]);
+  const unit = { s: 'second', m: 'minute', h: 'hour', d: 'day' }[parts[2]];
+  return dayjs().add(value, unit).toDate();
+}
+
+/**
+ * Issues both tokens and persists the refresh token hash.
+ * Primitive used by every auth flow.
+ *
+ * @param {object} user  - safe user row
+ * @param {object} meta  - { userAgent, ipAddress }
+ * @param {string|null} [impersonatedBy] - admin id when impersonating
+ * @returns {Promise<{ accessToken: string, refreshToken: string, user: object }>}
+ */
+async function issueTokens(user, meta, impersonatedBy = null) {
+  const accessPayload = {
+    sub: user.id,
+    role: user.role,
+    ...(impersonatedBy ? { impersonatedBy } : {}),
+  };
+
+  const accessToken = signAccessToken(accessPayload);
+  const refreshToken = signRefreshToken({ sub: user.id });
+  const refreshHash = hashRefreshToken(refreshToken);
+  const refreshExpiry = computeRefreshExpiry(config.jwt.refreshExpires);
+
+  await refreshTokenModel.create({
+    user_id: user.id,
+    token_hash: refreshHash,
+    user_agent: meta.userAgent,
+    ip_address: meta.ipAddress,
+    expires_at: refreshExpiry,
+  });
+
+  return { accessToken, refreshToken, user };
+}
+
+/* ── Session Primitive ───────────────────────────────────────────────────── */
+
+/**
+ * Issues a fresh session for a user — no impersonation claim.
+ * Used by login/register/refresh and by stop-impersonation.
+ *
+ * @param {object} user
+ * @param {object} meta
+ * @returns {Promise<{ accessToken, refreshToken, user }>}
+ */
+export async function issueSession(user, meta) {
+  return issueTokens(user, meta, null);
+}
+
+/* ── Register ────────────────────────────────────────────────────────────── */
+
+/**
+ * @param {object} data
+ * @param {object} meta
+ * @returns {Promise<{ accessToken, refreshToken, user }>}
+ */
+export async function register(data, meta) {
+  const existingEmail = await userModel.findByEmail(data.email);
+  if (existingEmail) {
+    throw new AppError({
+      status: 409,
+      code: 'auth.email_taken',
+      message: 'errors.auth.emailTaken',
+    });
+  }
+
+  if (data.phone) {
+    const existingPhone = await userModel.findByPhone(data.phone);
+    if (existingPhone) {
+      throw new AppError({
+        status: 409,
+        code: 'auth.phone_taken',
+        message: 'errors.auth.phoneTaken',
+      });
+    }
+  }
+
+  const password_hash = await hashPassword(data.password);
+
+  const user = await userModel.create({
+    email: data.email,
+    phone: data.phone || null,
+    password_hash,
+    full_name: data.full_name,
+    role: ROLES.GUEST,
+    preferred_lang: data.preferred_lang || 'en',
+  });
+
+  logger.info('[auth] user registered', { userId: user.id, role: user.role });
+
+  return issueTokens(user, meta);
+}
+
+/* ── Login ───────────────────────────────────────────────────────────────── */
+
+/**
+ * @param {object} data
+ * @param {object} meta
+ * @returns {Promise<{ accessToken, refreshToken, user }>}
+ */
+export async function login(data, meta) {
+  const user = await userModel.findByEmailWithPassword(data.email);
+
+  const dummyHash = '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalid';
+  const passwordOk = user
+    ? await verifyPassword(data.password, user.password_hash)
+    : await verifyPassword(data.password, dummyHash);
+
+  if (!user || !passwordOk) {
+    throw new AppError({
+      status: 401,
+      code: 'auth.invalid_credentials',
+      message: 'errors.auth.invalidCredentials',
+    });
+  }
+
+  if (user.status === USER_STATUS.SUSPENDED) {
+    throw new AppError({
+      status: 403,
+      code: 'auth.account_suspended',
+      message: 'errors.auth.accountSuspended',
+    });
+  }
+
+  await userModel.touchLastLogin(user.id);
+
+  const { password_hash, ...safeUser } = user;
+
+  logger.info('[auth] user logged in', { userId: user.id, role: user.role });
+
+  return issueTokens(safeUser, meta);
+}
+
+/* ── Refresh ─────────────────────────────────────────────────────────────── */
+
+/**
+ * @param {string} rawRefreshToken
+ * @param {object} meta
+ * @returns {Promise<{ accessToken, refreshToken, user }>}
+ */
+export async function refresh(rawRefreshToken, meta) {
+  let decoded;
+  try {
+    decoded = verifyRefreshToken(rawRefreshToken);
+  } catch {
+    throw new AppError({
+      status: 401,
+      code: 'auth.invalid_refresh',
+      message: 'errors.auth.refreshExpired',
+    });
+  }
+
+  const tokenHash = hashRefreshToken(rawRefreshToken);
+  const stored = await refreshTokenModel.findActiveByHash(tokenHash);
+
+  if (!stored) {
+    throw new AppError({
+      status: 401,
+      code: 'auth.refresh_not_found',
+      message: 'errors.auth.refreshExpired',
+    });
+  }
+
+  if (stored.user_id !== decoded.sub) {
+    await refreshTokenModel.revokeById(stored.id);
+    throw new AppError({
+      status: 401,
+      code: 'auth.refresh_mismatch',
+      message: 'errors.auth.tokenInvalid',
+    });
+  }
+
+  const user = await userModel.findById(stored.user_id);
+  if (!user || user.status !== USER_STATUS.ACTIVE) {
+    await refreshTokenModel.revokeById(stored.id);
+    throw new AppError({
+      status: 403,
+      code: 'auth.account_unavailable',
+      message: 'errors.auth.accountSuspended',
+    });
+  }
+
+  await refreshTokenModel.revokeById(stored.id);
+
+  return issueTokens(user, meta);
+}
+
+/* ── Logout ──────────────────────────────────────────────────────────────── */
+
+/**
+ * @param {string|null} rawRefreshToken
+ */
+export async function logout(rawRefreshToken) {
+  if (!rawRefreshToken) return;
+  const tokenHash = hashRefreshToken(rawRefreshToken);
+  await refreshTokenModel.revokeByHash(tokenHash);
+}
+
+/* ── Impersonate ─────────────────────────────────────────────────────────── */
+
+/**
+ * Admin impersonates a target user. Returns a session bound to the target
+ * user with an `impersonatedBy` claim.
+ *
+ * @param {object} params
+ * @param {string} params.adminId
+ * @param {string} params.targetUserId
+ * @param {object} params.meta
+ * @returns {Promise<{ accessToken, refreshToken, user }>}
+ */
+export async function impersonate({ adminId, targetUserId, meta }) {
+  if (adminId === targetUserId) {
+    throw new AppError({
+      status: 400,
+      code: 'admin.cannot_impersonate_self',
+      message: 'errors.admin.cannotImpersonateSelf',
+    });
+  }
+
+  const target = await userModel.findById(targetUserId);
+  if (!target) {
+    throw new AppError({
+      status: 404,
+      code: 'user.not_found',
+      message: 'errors.notFound',
+    });
+  }
+
+  if (target.status !== USER_STATUS.ACTIVE) {
+    throw new AppError({
+      status: 403,
+      code: 'admin.target_unavailable',
+      message: 'errors.admin.targetNotImpersonable',
+    });
+  }
+
+  logger.info('[auth] impersonation started', { adminId, targetUserId });
+
+  return issueTokens(target, meta, adminId);
+}
+
+/* ── Change Password ─────────────────────────────────────────────────────── */
+
+/**
+ * @param {object} params
+ * @param {string} params.userId
+ * @param {string} params.currentPassword
+ * @param {string} params.newPassword
+ */
+export async function changePassword({ userId, currentPassword, newPassword }) {
+  const currentUser = await userModel.findById(userId);
+  if (!currentUser) {
+    throw new AppError({
+      status: 404,
+      code: 'user.not_found',
+      message: 'errors.notFound',
+    });
+  }
+
+  const userWithHash = await userModel.findByEmailWithPassword(currentUser.email);
+  if (!userWithHash) {
+    throw new AppError({
+      status: 404,
+      code: 'user.not_found',
+      message: 'errors.notFound',
+    });
+  }
+
+  const ok = await verifyPassword(currentPassword, userWithHash.password_hash);
+  if (!ok) {
+    throw new AppError({
+      status: 401,
+      code: 'auth.invalid_credentials',
+      message: 'errors.auth.invalidCredentials',
+    });
+  }
+
+  const newHash = await hashPassword(newPassword);
+  await userModel.updatePasswordHash(userId, newHash);
+  await refreshTokenModel.revokeAllForUser(userId);
+
+  logger.info('[auth] password changed', { userId });
+}
+
+export default Object.freeze({
+  issueSession,
+  register,
+  login,
+  refresh,
+  logout,
+  impersonate,
+  changePassword,
+});
+================================================================================
+<<< END FILE [3/5]: apps/api/src/services/auth.service.js
+================================================================================
+
+================================================================================
+>>> FILE [4/5]: apps/api/src/controllers/auth.controller.js (278 lines)
+================================================================================
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MAREFIYAYE API — Auth Controller
+ * Path: apps/api/src/controllers/auth.controller.js
+ *
+ * Purpose:
+ *   HTTP glue for the auth service. Handles request parsing, cookie
+ *   management, and response shaping. Business logic lives in the service.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import config from '../config/env.js';
+import { ok, created, noContent, fail } from '../utils/response.js';
+import { logger } from '../utils/logger.js';
+import { COOKIE_NAMES, AUTH } from '../config/constants.js';
+import authService from '../services/auth.service.js';
+import userModel from '../models/user.model.js';
+
+/* ── UUID guard ──────────────────────────────────────────────────────────── */
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * @param {string} value
+ * @returns {boolean}
+ */
+function isUuid(value) {
+  return typeof value === 'string' && UUID_REGEX.test(value);
+}
+
+/* ── Cookie helpers ──────────────────────────────────────────────────────── */
+
+/**
+ * @param {import('express').Response} res
+ * @param {string} name
+ * @param {string} value
+ * @param {object} opts
+ */
+function setCookie(res, name, value, opts) {
+  res.cookie(name, value, {
+    httpOnly: true,
+    secure: config.cookie.secure,
+    sameSite: config.cookie.sameSite,
+    domain: config.cookie.domain,
+    ...opts,
+  });
+}
+
+/**
+ * @param {import('express').Response} res
+ * @param {string} name
+ * @param {object} opts
+ */
+function clearCookie(res, name, opts) {
+  res.clearCookie(name, {
+    httpOnly: true,
+    secure: config.cookie.secure,
+    sameSite: config.cookie.sameSite,
+    domain: config.cookie.domain,
+    ...opts,
+  });
+}
+
+/**
+ * @param {import('express').Response} res
+ * @param {{ accessToken: string, refreshToken: string }} tokens
+ */
+function setAuthCookies(res, tokens) {
+  setCookie(res, COOKIE_NAMES.ACCESS_TOKEN, tokens.accessToken, {
+    path: AUTH.ACCESS_TOKEN_COOKIE_PATH,
+  });
+  setCookie(res, COOKIE_NAMES.REFRESH_TOKEN, tokens.refreshToken, {
+    path: AUTH.REFRESH_TOKEN_COOKIE_PATH,
+  });
+}
+
+/**
+ * @param {import('express').Request} req
+ * @param {string} name
+ * @returns {string|null}
+ */
+function readCookie(req, name) {
+  return req.cookies?.[name] || null;
+}
+
+/**
+ * @param {import('express').Request} req
+ */
+function clientMeta(req) {
+  return {
+    userAgent: req.get('user-agent') || null,
+    ipAddress: req.ip || null,
+  };
+}
+
+/* ── Handlers ────────────────────────────────────────────────────────────── */
+
+/**
+ * POST /api/v1/auth/register
+ */
+export async function registerHandler(req, res) {
+  // The shared `registerSchema` runs upstream (via validateBody in auth.routes.js)
+  // and validates both password and confirm_password. Now we discard the
+  // fields the DB doesn't store before calling the service.
+  const { confirm_password, ...payload } = req.body;
+
+  const { accessToken, refreshToken, user } = await authService.register(
+    payload,
+    clientMeta(req)
+  );
+  setAuthCookies(res, { accessToken, refreshToken });
+  return created(res, { user });
+}
+
+/**
+ * POST /api/v1/auth/login
+ */
+export async function loginHandler(req, res) {
+  const { accessToken, refreshToken, user } = await authService.login(
+    req.body,
+    clientMeta(req)
+  );
+  setAuthCookies(res, { accessToken, refreshToken });
+  return ok(res, { user });
+}
+
+/**
+ * POST /api/v1/auth/refresh
+ */
+export async function refreshHandler(req, res) {
+  const raw = readCookie(req, COOKIE_NAMES.REFRESH_TOKEN);
+  if (!raw) {
+    return fail(res, {
+      status: 401,
+      code: 'auth.no_refresh',
+      message: 'errors.auth.refreshExpired',
+    });
+  }
+
+  const { accessToken, refreshToken, user } = await authService.refresh(
+    raw,
+    clientMeta(req)
+  );
+  setAuthCookies(res, { accessToken, refreshToken });
+  return ok(res, { user });
+}
+
+/**
+ * POST /api/v1/auth/logout
+ */
+export async function logoutHandler(req, res) {
+  const raw = readCookie(req, COOKIE_NAMES.REFRESH_TOKEN);
+  await authService.logout(raw);
+
+  clearCookie(res, COOKIE_NAMES.ACCESS_TOKEN, {
+    path: AUTH.ACCESS_TOKEN_COOKIE_PATH,
+  });
+  clearCookie(res, COOKIE_NAMES.REFRESH_TOKEN, {
+    path: AUTH.REFRESH_TOKEN_COOKIE_PATH,
+  });
+
+  return noContent(res);
+}
+
+/**
+ * GET /api/v1/auth/me
+ */
+export async function meHandler(req, res) {
+  const user = await userModel.findById(req.user.id);
+  return ok(res, {
+    user,
+    impersonatedBy: req.user.impersonatedBy || null,
+  });
+}
+
+/**
+ * PATCH /api/v1/auth/me
+ */
+export async function updateMeHandler(req, res) {
+  const { preferred_lang } = req.body;
+  if (preferred_lang) {
+    await userModel.updatePreferredLanguage(req.user.id, preferred_lang);
+  }
+  const user = await userModel.findById(req.user.id);
+  return ok(res, { user });
+}
+
+/**
+ * POST /api/v1/auth/change-password
+ */
+export async function changePasswordHandler(req, res) {
+  await authService.changePassword({
+    userId: req.user.id,
+    currentPassword: req.body.current_password,
+    newPassword: req.body.new_password,
+  });
+
+  clearCookie(res, COOKIE_NAMES.ACCESS_TOKEN, {
+    path: AUTH.ACCESS_TOKEN_COOKIE_PATH,
+  });
+  clearCookie(res, COOKIE_NAMES.REFRESH_TOKEN, {
+    path: AUTH.REFRESH_TOKEN_COOKIE_PATH,
+  });
+
+  return ok(res, { message: 'auth.password.changed' });
+}
+
+/**
+ * POST /api/v1/auth/impersonate/:userId
+ * Admin-only. Validates the userId is a UUID before hitting the service.
+ */
+export async function impersonateHandler(req, res) {
+  const targetUserId = req.params.userId;
+
+  if (!isUuid(targetUserId)) {
+    return fail(res, {
+      status: 400,
+      code: 'validation.failed',
+      message: 'validation.required',
+      field: 'userId',
+    });
+  }
+
+  const { accessToken, refreshToken, user } = await authService.impersonate({
+    adminId: req.user.id,
+    targetUserId,
+    meta: clientMeta(req),
+  });
+  setAuthCookies(res, { accessToken, refreshToken });
+  return ok(res, { user, impersonatedBy: req.user.id });
+}
+
+/**
+ * POST /api/v1/auth/impersonate/stop
+ * Reverts the impersonation session back to the admin by issuing a fresh
+ * admin session. Does NOT call authService.impersonate — that path would
+ * hit the "cannot impersonate self" guard.
+ */
+export async function stopImpersonationHandler(req, res) {
+  const adminId = req.user.impersonatedBy;
+  if (!adminId) {
+    return fail(res, {
+      status: 400,
+      code: 'auth.not_impersonating',
+      message: 'errors.validation',
+    });
+  }
+
+  const admin = await userModel.findById(adminId);
+  if (!admin) {
+    return fail(res, {
+      status: 404,
+      code: 'admin.not_found',
+      message: 'errors.notFound',
+    });
+  }
+
+  const { accessToken, refreshToken, user } = await authService.issueSession(
+    admin,
+    clientMeta(req)
+  );
+  setAuthCookies(res, { accessToken, refreshToken });
+
+  logger.info('[auth] impersonation stopped', { adminId });
+
+  return ok(res, { user, impersonatedBy: null });
+}
+
+export default Object.freeze({
+  registerHandler,
+  loginHandler,
+  refreshHandler,
+  logoutHandler,
+  meHandler,
+  updateMeHandler,
+  changePasswordHandler,
+  impersonateHandler,
+  stopImpersonationHandler,
+});
+================================================================================
+<<< END FILE [4/5]: apps/api/src/controllers/auth.controller.js
+================================================================================
+
+================================================================================
+>>> FILE [5/5]: apps/api/src/middleware/error.middleware.js (175 lines)
+================================================================================
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MAREFIYAYE API — Centralized Error Handler
+ * Path: apps/api/src/middleware/error.middleware.js
+ *
+ * Purpose:
+ *   Catches every error thrown or passed to `next(err)` and responds with
+ *   a consistent JSON envelope. Recognizes (in priority order):
+ *     1. ZodError               → 400 validation
+ *     2. AppError               → status + code from the error
+ *     3. Plain Error with .status → status + code from the error
+ *     4. Multer errors          → 400 / 413 based on code
+ *     5. JWT errors             → 401
+ *     6. Postgres errors        → 400/409 based on code
+ *     7. Anything else          → 500 (message hidden in production)
+ *
+ *   Always logs the error through the structured logger.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import { ZodError } from 'zod';
+import { fail } from '../utils/response.js';
+import { logger } from '../utils/logger.js';
+import config from '../config/env.js';
+
+/* ── Custom AppError ─────────────────────────────────────────────────────── */
+
+/**
+ * Application-level error with HTTP status and machine code.
+ * Throw this from services / controllers for expected failures.
+ */
+export class AppError extends Error {
+  /**
+   * @param {object} params
+   * @param {number} params.status
+   * @param {string} params.code
+   * @param {string} params.message
+   * @param {*} [params.details]
+   */
+  constructor({ status, code, message, details }) {
+    super(message);
+    this.name = 'AppError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+/* ── Handler ─────────────────────────────────────────────────────────────── */
+
+/**
+ * @param {Error & { status?: number, code?: string, details?: any }} err
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} _next
+ */
+export function errorHandler(err, req, res, _next) {
+  const requestMeta = {
+    method: req.method,
+    path: req.originalUrl,
+    ip: req.ip,
+  };
+
+  /* ── Zod validation errors ── */
+  if (err instanceof ZodError) {
+    const firstIssue = err.issues[0];
+    logger.warn('[error] validation failed', { ...requestMeta, field: firstIssue?.path });
+    return fail(res, {
+      status: 400,
+      code: 'validation.failed',
+      message: firstIssue?.message || 'errors.validation',
+      field: firstIssue?.path?.join('.'),
+      details: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+    });
+  }
+
+  /* ── AppError ── */
+  if (err instanceof AppError) {
+    logger.warn(`[error] app error: ${err.code}`, { ...requestMeta, status: err.status });
+    return fail(res, {
+      status: err.status,
+      code: err.code,
+      message: err.message,
+      details: err.details,
+    });
+  }
+
+  /* ── Plain Error with .status (middleware-thrown) ── */
+  if (typeof err.status === 'number' && typeof err.code === 'string') {
+    logger.warn(`[error] ${err.code}`, { ...requestMeta, status: err.status });
+    return fail(res, {
+      status: err.status,
+      code: err.code,
+      message: err.message || 'errors.generic',
+      details: err.details,
+    });
+  }
+
+  /* ── Multer file errors ── */
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    logger.warn('[error] upload too large', requestMeta);
+    return fail(res, {
+      status: 413,
+      code: 'upload.too_large',
+      message: 'errors.upload.tooLarge',
+    });
+  }
+
+  if (err.code === 'LIMIT_UNEXPECTED_FILE') {
+    logger.warn('[error] unexpected file field', requestMeta);
+    return fail(res, {
+      status: 400,
+      code: 'upload.unexpected_file',
+      message: 'errors.upload.invalidType',
+    });
+  }
+
+  /* ── JWT errors ── */
+  if (err.name === 'JsonWebTokenError') {
+    logger.warn('[error] invalid JWT', requestMeta);
+    return fail(res, {
+      status: 401,
+      code: 'auth.invalid_token',
+      message: 'errors.auth.tokenInvalid',
+    });
+  }
+
+  if (err.name === 'TokenExpiredError') {
+    logger.warn('[error] expired JWT', requestMeta);
+    return fail(res, {
+      status: 401,
+      code: 'auth.token_expired',
+      message: 'errors.auth.refreshExpired',
+    });
+  }
+
+  /* ── Postgres errors ── */
+  if (err.code === '23505') {
+    logger.warn('[error] db unique violation', requestMeta);
+    return fail(res, {
+      status: 409,
+      code: 'db.unique_violation',
+      message: 'errors.conflict',
+    });
+  }
+
+  if (err.code === '23503') {
+    logger.warn('[error] db foreign key violation', requestMeta);
+    return fail(res, {
+      status: 400,
+      code: 'db.foreign_key',
+      message: 'errors.validation',
+    });
+  }
+
+  if (err.code === '22P02') {
+    logger.warn('[error] db invalid input syntax', requestMeta);
+    return fail(res, {
+      status: 400,
+      code: 'validation.failed',
+      message: 'errors.validation',
+    });
+  }
+
+  /* ── Unknown / unhandled ── */
+  logger.error('[error] unhandled exception', { ...requestMeta, error: err });
+
+  return fail(res, {
+    status: 500,
+    code: 'server_error',
+    message: 'errors.generic',
+    details: config.app.isProd ? undefined : { stack: err?.stack },
+  });
+}
+
+export default errorHandler;
+================================================================================
+<<< END FILE [5/5]: apps/api/src/middleware/error.middleware.js
+================================================================================
+
+#################################################################################
+# SUMMARY
+#   Requested : 5
+#   Included  : 5
+#   Missing   : 0
+#   Skipped   : 0
+# MISSING FILES: none
+# SKIPPED FILES: none
+#################################################################################
