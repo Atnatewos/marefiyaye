@@ -1,0 +1,628 @@
+#################################################################################
+# MERGED FILES FOR: stays-migration
+# Generated: Sun,  6 Dec, 2026 11:30:35 PM
+# Files requested: 6
+# Repository root: /c/Users/Dell/OneDrive/Documents/Coding/HOME/marefiyaye
+#################################################################################
+
+================================================================================
+>>> FILE [1/6]: apps/web/src/app/stays/layout.jsx
+================================================================================
+[MISSING FILE]
+================================================================================
+<<< END FILE [1/6]: apps/web/src/app/stays/layout.jsx (MISSING)
+================================================================================
+
+================================================================================
+>>> FILE [2/6]: apps/web/src/app/stays/page.jsx (211 lines)
+================================================================================
+
+// /**
+//  * ─────────────────────────────────────────────────────────────────────────────
+//  * MAREFIYAYE WEB — /stays Page (Server)
+//  * Path: apps/web/src/app/stays/page.jsx
+//  *
+//  * Purpose:
+//  *   Reads URL filters, calls the API, renders StaysClient with data + meta.
+//  *   Filters supported:
+//  *     ?mode=all|short|long
+//  *     ?location=city name
+//  *     ?type=Property type
+//  *     ?budget=number
+//  *     ?verified=true
+//  *     ?furnished=true
+//  *     ?wifi=true
+//  *     ?page=number
+//  *
+//  *   Favorites state: sourced from FavoritesProvider (mounted in root layout),
+//  *   so no per-page favorites fetching is needed here. PropertyCard reads
+//  *   `isFavorite(id)` from the context and renders the heart accordingly.
+//  * ─────────────────────────────────────────────────────────────────────────────
+//  */
+
+// import StaysClient from './_StaysClient.jsx';
+// import { env } from '../../lib/env.js';
+
+// /* ── Fetch listings ──────────────────────────────────────────────────────── */
+
+// /**
+//  * Fetches listings for the current filter set.
+//  *
+//  * @param {URLSearchParams} searchParams
+//  * @returns {Promise<{ listings: object[], meta: object }>}
+//  */
+// async function fetchListings(searchParams) {
+//   const qs = searchParams.toString();
+//   const url = `${env.apiBaseUrl}/listings${qs ? `?${qs}` : ''}`;
+
+//   try {
+//     const res = await fetch(url, { cache: 'no-store' });
+//     if (!res.ok) return { listings: [], meta: {} };
+//     const parsed = await res.json();
+//     return {
+//       listings: parsed?.data?.listings || [],
+//       meta: parsed?.meta || {},
+//     };
+//   } catch {
+//     return { listings: [], meta: {} };
+//   }
+// }
+
+// /* ── Metadata ───────────────────────────────────────────────────────────── */
+
+// export async function generateMetadata({ searchParams }) {
+//   const params = await searchParams;
+//   const city = params.location ? ` in ${params.location}` : '';
+//   const mode =
+//     params.mode === 'short'
+//       ? ' (Short Stay)'
+//       : params.mode === 'long'
+//         ? ' (Long Term)'
+//         : '';
+//   return {
+//     title: `Explore stays${city}${mode} — MAREFIYAYE`,
+//     description:
+//       'Browse verified homes for short daily stays or long monthly leases across Ethiopia.',
+//   };
+// }
+
+// /* ── Page ───────────────────────────────────────────────────────────────── */
+
+// export default async function StaysPage({ searchParams }) {
+//   const params = await searchParams;
+
+//   /* Normalize incoming params to a URLSearchParams-compatible set. */
+//   const cleanParams = new URLSearchParams();
+//   if (params.mode) cleanParams.set('mode', params.mode);
+//   if (params.location) cleanParams.set('location', params.location);
+//   if (params.type) cleanParams.set('type', params.type);
+//   if (params.budget) cleanParams.set('budget', params.budget);
+//   if (params.verified) cleanParams.set('verified', params.verified);
+//   if (params.furnished) cleanParams.set('furnished', params.furnished);
+//   if (params.wifi) cleanParams.set('wifi', params.wifi);
+//   if (params.page) cleanParams.set('page', params.page);
+
+//   const { listings, meta } = await fetchListings(cleanParams);
+
+//   return <StaysClient listings={listings} meta={meta} searchSummary={params} />;
+// }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MAREFIYAYE WEB — /stays Page (Server)
+ * Path: apps/web/src/app/stays/page.jsx
+ *
+ * Purpose:
+ *   Reads URL filters, calls the API, renders StaysClient with data + meta.
+ *   Filters supported:
+ *     ?mode=all|short|long
+ *     ?location=city name
+ *     ?type=Property type
+ *     ?budget=number
+ *     ?verified=true
+ *     ?furnished=true
+ *     ?wifi=true
+ *     ?page=number
+ *
+ *   Favorites state: sourced from FavoritesProvider (mounted in root layout),
+ *   so no per-page favorites fetching is needed here. PropertyCard reads
+ *   `isFavorite(id)` from the context and renders the heart accordingly.
+ *   Metadata brand suffix derives from the shared platform config.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import StaysClient from './_StaysClient.jsx';
+import { env } from '../../lib/env.js';
+import { platformConfig } from '@marefiyaye/shared/platform';
+
+/* ── Fetch listings ──────────────────────────────────────────────────────── */
+
+/**
+ * Fetches listings for the current filter set.
+ *
+ * @param {URLSearchParams} searchParams
+ * @returns {Promise<{ listings: object[], meta: object }>}
+ */
+async function fetchListings(searchParams) {
+  const qs = searchParams.toString();
+  const url = `${env.apiBaseUrl}/listings${qs ? `?${qs}` : ''}`;
+
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) return { listings: [], meta: {} };
+    const parsed = await res.json();
+    return {
+      listings: parsed?.data?.listings || [],
+      meta: parsed?.meta || {},
+    };
+  } catch {
+    return { listings: [], meta: {} };
+  }
+}
+
+/* ── Metadata ───────────────────────────────────────────────────────────── */
+
+export async function generateMetadata({ searchParams }) {
+  const params = await searchParams;
+  const city = params.location ? ` in ${params.location}` : '';
+  const mode =
+    params.mode === 'short'
+      ? ' (Short Stay)'
+      : params.mode === 'long'
+        ? ' (Long Term)'
+        : '';
+  return {
+    title: `Explore stays${city}${mode} — ${platformConfig.identity.name}`,
+    description:
+      'Browse verified homes for short daily stays or long monthly leases across Ethiopia.',
+  };
+}
+
+/* ── Page ───────────────────────────────────────────────────────────────── */
+
+export default async function StaysPage({ searchParams }) {
+  const params = await searchParams;
+
+  /* Normalize incoming params to a URLSearchParams-compatible set. */
+  const cleanParams = new URLSearchParams();
+  if (params.mode) cleanParams.set('mode', params.mode);
+  if (params.location) cleanParams.set('location', params.location);
+  if (params.type) cleanParams.set('type', params.type);
+  if (params.budget) cleanParams.set('budget', params.budget);
+  if (params.verified) cleanParams.set('verified', params.verified);
+  if (params.furnished) cleanParams.set('furnished', params.furnished);
+  if (params.wifi) cleanParams.set('wifi', params.wifi);
+  if (params.page) cleanParams.set('page', params.page);
+
+  const { listings, meta } = await fetchListings(cleanParams);
+
+  return <StaysClient listings={listings} meta={meta} searchSummary={params} />;
+}
+================================================================================
+<<< END FILE [2/6]: apps/web/src/app/stays/page.jsx
+================================================================================
+
+================================================================================
+>>> FILE [3/6]: apps/web/src/app/stays/_StaysClient.jsx (73 lines)
+================================================================================
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MAREFIYAYE WEB — /stays Client Shell
+ * Path: apps/web/src/app/stays/_StaysClient.jsx
+ *
+ * Purpose:
+ *   Browse page UI. Mobile-first layout:
+ *     - Mobile: filters + mode switcher stacked, then grid
+ *     - Tablet/desktop: filters inline, then grid
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+'use client';
+
+import { useI18n } from '../../hooks/useI18n.js';
+import Container from '../../components/layout/Container.jsx';
+import Stack from '../../components/layout/Stack.jsx';
+import Breadcrumb from '../../components/layout/Breadcrumb.jsx';
+import SearchBar from '../../components/search/SearchBar.jsx';
+import ModeSwitcher from '../../components/search/ModeSwitcher.jsx';
+import FilterPills from '../../components/search/FilterPills.jsx';
+import PropertyGrid from '../../components/listings/PropertyGrid.jsx';
+import Pagination from '../../components/listings/Pagination.jsx';
+
+export default function StaysClient({ listings = [], meta = {}, searchSummary = {} }) {
+  const { t } = useI18n();
+  const total = meta.total ?? 0;
+  const page = meta.page ?? 1;
+  const totalPages = meta.totalPages ?? 0;
+
+  return (
+    <>
+      <Breadcrumb items={[{ label: t('common.nav.explore') }]} />
+
+      {/* Search section */}
+      <section className="py-6 sm:py-8 border-b border-border">
+        <Container>
+          <Stack size="md">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <h1 className="text-section-title font-extrabold text-fg">
+                {t('common.nav.explore')}
+              </h1>
+              <ModeSwitcher />
+            </div>
+            <SearchBar />
+          </Stack>
+        </Container>
+      </section>
+
+      {/* Filters + results */}
+      <main>
+        <Container>
+          <Stack size="lg" className="py-6 sm:py-8">
+            {/* Filter row + count */}
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <FilterPills />
+              <span className="text-xs font-bold text-muted shrink-0">
+                {total === 1
+                  ? t('home.results.countOne', { count: total })
+                  : t('home.results.count', { count: total })}
+              </span>
+            </div>
+
+            {/* Results */}
+            <PropertyGrid listings={listings} />
+
+            {/* Pagination */}
+            {totalPages > 1 && <Pagination page={page} totalPages={totalPages} />}
+          </Stack>
+        </Container>
+      </main>
+    </>
+  );
+}
+================================================================================
+<<< END FILE [3/6]: apps/web/src/app/stays/_StaysClient.jsx
+================================================================================
+
+================================================================================
+>>> FILE [4/6]: apps/web/src/app/stays/[id]/page.jsx (108 lines)
+================================================================================
+
+// /**
+//  * ─────────────────────────────────────────────────────────────────────────────
+//  * MAREFIYAYE WEB — Detail Page Server
+//  * Path: apps/web/src/app/stays/[id]/page.jsx
+//  *
+//  * Purpose:
+//  *   Fetches a single listing by id server-side. 404 if not found or not approved.
+//  *   Passes data to DetailClient.
+//  * ─────────────────────────────────────────────────────────────────────────────
+//  */
+
+// import { notFound } from 'next/navigation';
+// import DetailClient from './_DetailClient.jsx';
+// import { env } from '../../../lib/env.js';
+
+// async function fetchListing(id) {
+//   try {
+//     const res = await fetch(`${env.apiBaseUrl}/listings/${id}`, { cache: 'no-store' });
+//     if (!res.ok) return null;
+//     const parsed = await res.json();
+//     return parsed?.data?.listing || null;
+//   } catch {
+//     return null;
+//   }
+// }
+
+// export async function generateMetadata({ params }) {
+//   const { id } = await params;
+//   const listing = await fetchListing(id);
+//   if (!listing) return { title: 'Stay not found — MAREFIYAYE' };
+
+//   return {
+//     title: `${listing.title_en} — MAREFIYAYE`,
+//     description: listing.description_en?.slice(0, 160),
+//   };
+// }
+
+// export default async function StayDetailPage({ params }) {
+//   const { id } = await params;
+//   const listing = await fetchListing(id);
+//   if (!listing) notFound();
+
+//   return <DetailClient listing={listing} />;
+// }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MAREFIYAYE WEB — Detail Page Server
+ * Path: apps/web/src/app/stays/[id]/page.jsx
+ *
+ * Purpose:
+ *   Fetches a single listing by id server-side. 404 if not found or not approved.
+ *   Passes data to DetailClient. Metadata brand suffix derives from the
+ *   shared platform config.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import { notFound } from 'next/navigation';
+import DetailClient from './_DetailClient.jsx';
+import { env } from '../../../lib/env.js';
+import { platformConfig } from '@marefiyaye/shared/platform';
+
+async function fetchListing(id) {
+  try {
+    const res = await fetch(`${env.apiBaseUrl}/listings/${id}`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const parsed = await res.json();
+    return parsed?.data?.listing || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function generateMetadata({ params }) {
+  const { id } = await params;
+  const listing = await fetchListing(id);
+  if (!listing) return { title: `Stay not found — ${platformConfig.identity.name}` };
+
+  return {
+    title: `${listing.title_en} — ${platformConfig.identity.name}`,
+    description: listing.description_en?.slice(0, 160),
+  };
+}
+
+export default async function StayDetailPage({ params }) {
+  const { id } = await params;
+  const listing = await fetchListing(id);
+  if (!listing) notFound();
+
+  return <DetailClient listing={listing} />;
+}
+================================================================================
+<<< END FILE [4/6]: apps/web/src/app/stays/[id]/page.jsx
+================================================================================
+
+================================================================================
+>>> FILE [5/6]: apps/web/src/app/stays/[id]/_DetailClient.jsx (136 lines)
+================================================================================
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MAREFIYAYE WEB — Detail Page Client
+ * Path: apps/web/src/app/stays/[id]/_DetailClient.jsx
+ *
+ * Purpose:
+ *   Airbnb-style detail page. Mobile-first:
+ *     - Mobile: stacked sections (gallery → header → widgets → left → right → info)
+ *     - md+:    2-col layout (7/5 split — left content, right sticky widget)
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+'use client';
+
+import { Star, ShieldCheck, MapPin } from 'lucide-react';
+import { useI18n } from '../../../hooks/useI18n.js';
+import Container from '../../../components/layout/Container.jsx';
+import Stack from '../../../components/layout/Stack.jsx';
+import Breadcrumb from '../../../components/layout/Breadcrumb.jsx';
+import PropertyGallery from '../../../components/listings/PropertyGallery.jsx';
+import AmenitiesList from '../../../components/listings/AmenitiesList.jsx';
+import BookingWidget from '../../../components/booking/BookingWidget.jsx';
+
+export default function DetailClient({ listing }) {
+  const { t, lang } = useI18n();
+  const title = lang === 'am' && listing.title_am ? listing.title_am : listing.title_en;
+  const description =
+    lang === 'am' && listing.description_am ? listing.description_am : listing.description_en;
+
+  return (
+    <>
+      <Breadcrumb
+        items={[
+          { label: t('common.nav.explore'), href: '/stays' },
+          { label: title },
+        ]}
+      />
+
+      <Container>
+        <Stack size="lg" className="py-6 sm:py-8">
+          {/* Header */}
+          <div>
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-fg">
+              {title}
+            </h1>
+            <div className="flex items-center flex-wrap gap-3 text-xs text-muted mt-2">
+              <span className="flex items-center gap-1 font-bold text-fg">
+                <Star className="w-3.5 h-3.5 fill-fg" />
+                4.9 (0 reviews)
+              </span>
+              <span>•</span>
+              <span className="flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5" />
+                {listing.city}
+                {listing.subcity ? `, ${listing.subcity}` : ''}
+              </span>
+              {listing.is_verified && (
+                <>
+                  <span>•</span>
+                  <span className="text-emerald-600 font-bold flex items-center gap-1">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    {t('listings.detail.verifiedListing')}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Gallery */}
+          <PropertyGallery images={listing.images || []} title={title} />
+
+          {/* Body: 2-col on lg+ */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 pt-2">
+            {/* Left column */}
+            <div className="lg:col-span-7 space-y-8">
+              {/* Host + BedBath */}
+              <div className="pb-6 border-b border-border">
+                <h2 className="text-lg font-bold text-fg">
+                  {t('listings.detail.hostedBy', { type: listing.property_type })}
+                </h2>
+                <p className="text-xs text-muted mt-1">
+                  {listing.bedrooms} {t('common.unit.rooms')} • {listing.bathrooms}{' '}
+                  {t('common.unit.baths')} •{' '}
+                  {listing.is_furnished ? t('listings.detail.furnished') : t('listings.detail.unfurnished')}
+                </p>
+              </div>
+
+              {/* Description */}
+              <div className="pb-6 border-b border-border">
+                <h3 className="text-base font-bold text-fg mb-2">
+                  {t('listings.detail.about')}
+                </h3>
+                <p className="text-sm text-muted leading-relaxed whitespace-pre-line">
+                  {description}
+                </p>
+              </div>
+
+              {/* Amenities */}
+              <div className="pb-6 border-b border-border">
+                <h3 className="text-base font-bold text-fg mb-3">
+                  {t('listings.detail.amenities')}
+                </h3>
+                <AmenitiesList amenities={listing.amenities || []} />
+              </div>
+
+              {/* House rules */}
+              <div>
+                <h3 className="text-base font-bold text-fg mb-3">
+                  {t('listings.detail.houseRules')}
+                </h3>
+                <div className="grid sm:grid-cols-2 gap-3 text-xs text-muted">
+                  <div className="p-3 rounded-md bg-neutral-50 dark:bg-neutral-800/50 border border-border">
+                    <p className="font-bold text-fg mb-1">
+                      {t('listings.detail.flexibleCancellation')}
+                    </p>
+                    <p>{t('listings.detail.flexibleCancellationDesc')}</p>
+                  </div>
+                  <div className="p-3 rounded-md bg-neutral-50 dark:bg-neutral-800/50 border border-border">
+                    <p className="font-bold text-fg mb-1">
+                      {t('listings.detail.bankGuarantee')}
+                    </p>
+                    <p>{t('listings.detail.bankGuaranteeDesc')}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right column: booking widget */}
+            <div className="lg:col-span-5">
+              <BookingWidget listing={listing} />
+            </div>
+          </div>
+        </Stack>
+      </Container>
+    </>
+  );
+}
+================================================================================
+<<< END FILE [5/6]: apps/web/src/app/stays/[id]/_DetailClient.jsx
+================================================================================
+
+================================================================================
+>>> FILE [6/6]: apps/web/src/app/(main)/layout.jsx (29 lines)
+================================================================================
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MAREFIYAYE WEB — Main Layout
+ * Path: apps/web/src/app/(main)/layout.jsx
+ *
+ * Purpose:
+ *   Chrome wrapper for user-facing pages inside the (main) route group.
+ *   FavoritesProvider now lives in the root layout, so it's available here
+ *   automatically — no wrapper needed.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import AnnouncementBar from '@/components/layout/AnnouncementBar.jsx';
+import ImpersonationBanner from '@/components/layout/ImpersonationBanner.jsx';
+import Header from '@/components/layout/Header.jsx';
+import Footer from '@/components/layout/Footer.jsx';
+import BroadcastRenderer from '@/components/layout/BroadcastRenderer.jsx';
+
+export default function MainLayout({ children }) {
+  return (
+    <>
+      <ImpersonationBanner />
+      <AnnouncementBar />
+      <Header />
+      <BroadcastRenderer />
+      <main className="flex-grow">{children}</main>
+      <Footer />
+    </>
+  );
+}
+================================================================================
+<<< END FILE [6/6]: apps/web/src/app/(main)/layout.jsx
+================================================================================
+
+#################################################################################
+# SUMMARY
+#   Requested : 6
+#   Included  : 5
+#   Missing   : 1
+#   Skipped   : 0
+# MISSING FILES:
+
+#   - apps/web/src/app/stays/layout.jsx
+# SKIPPED FILES: none
+#################################################################################

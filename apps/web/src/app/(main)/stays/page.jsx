@@ -18,11 +18,13 @@
 //  *   Favorites state: sourced from FavoritesProvider (mounted in root layout),
 //  *   so no per-page favorites fetching is needed here. PropertyCard reads
 //  *   `isFavorite(id)` from the context and renders the heart accordingly.
+//  *   Metadata brand suffix derives from the shared platform config.
 //  * ─────────────────────────────────────────────────────────────────────────────
 //  */
 
 // import StaysClient from './_StaysClient.jsx';
 // import { env } from '../../lib/env.js';
+// import { platformConfig } from '@marefiyaye/shared/platform';
 
 // /* ── Fetch listings ──────────────────────────────────────────────────────── */
 
@@ -61,7 +63,7 @@
 //         ? ' (Long Term)'
 //         : '';
 //   return {
-//     title: `Explore stays${city}${mode} — MAREFIYAYE`,
+//     title: `Explore stays${city}${mode} — ${platformConfig.identity.name}`,
 //     description:
 //       'Browse verified homes for short daily stays or long monthly leases across Ethiopia.',
 //   };
@@ -117,12 +119,10 @@
 
 
 
-
-
 /**
  * ─────────────────────────────────────────────────────────────────────────────
  * MAREFIYAYE WEB — /stays Page (Server)
- * Path: apps/web/src/app/stays/page.jsx
+ * Path: apps/web/src/app/(main)/stays/page.jsx
  *
  * Purpose:
  *   Reads URL filters, calls the API, renders StaysClient with data + meta.
@@ -136,15 +136,19 @@
  *     ?wifi=true
  *     ?page=number
  *
+ *   Lives inside the (main) route group so it inherits the global chrome
+ *   (Header, Footer, BroadcastRenderer) defined in (main)/layout.jsx.
+ *
+ *   URL: /stays (route groups in parentheses do not affect the URL).
+ *
  *   Favorites state: sourced from FavoritesProvider (mounted in root layout),
  *   so no per-page favorites fetching is needed here. PropertyCard reads
  *   `isFavorite(id)` from the context and renders the heart accordingly.
- *   Metadata brand suffix derives from the shared platform config.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
 import StaysClient from './_StaysClient.jsx';
-import { env } from '../../lib/env.js';
+import { env } from '@/lib/env.js';
 import { platformConfig } from '@marefiyaye/shared/platform';
 
 /* ── Fetch listings ──────────────────────────────────────────────────────── */
