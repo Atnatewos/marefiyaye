@@ -284,19 +284,15 @@
  *   app. Runs on Next.js 15 (Web API `Request`), so we convert the Web API
  *   `Request` to a Node-style `req`/`res` pair before invoking Express.
  *
- * Why we use Readable.from:
- *   `raw-body` (used internally by express.json()) relies on the `req` object
- *   being a real Node.js stream. If we pass a plain object, `raw-body` crashes
- *   on Vercel with `TypeError: Cannot read properties of undefined (reading
- *   'Symbol(kState)')`. Wrapping the body buffer in a `Readable` stream 
- *   provides the native stream methods (`removeListener`, etc.) that Express 
- *   and raw-body require to process POST requests safely.
- *
- * Cookie Preservation:
- *   The Web API `Headers` object silently drops `Set-Cookie` headers when
- *   iterated or stringified. We explicitly use `append()` for `Set-Cookie`
- *   and pass the Headers object directly into the `Response` constructor
- *   to ensure auth cookies reach the browser and prevent auto-logout.
+ * Critical Requirements:
+ *   1. Express and raw-body require a real Node.js Stream. We wrap the body
+ *      in a `Readable` stream to prevent `Symbol(kState)` crashes.
+ *   2. The Web API `Request` strips the `Cookie` header. We must extract it
+ *      manually and attach it to `req.headers.cookie` so Express can read
+ *      the auth tokens.
+ *   3. The Web API `Headers` object silently drops `Set-Cookie` headers when
+ *      using `.set()`. We must use `.append()` to preserve multiple tokens
+ *      and send them back to the browser.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -387,12 +383,20 @@ async function bridgeRequest(request, app, context) {
   /* ── Build a minimal Node-style request using a real Readable stream ── */
   const reqStream = Readable.from(bodyBuffer.length > 0 ? [bodyBuffer] : []);
 
+  /* Extract headers safely — cookie handling is critical for auth */
+  const rawHeaders = Object.fromEntries(request.headers.entries());
+  const cookieHeader = request.headers.get('cookie') || '';
+
   const req = Object.assign(reqStream, {
     method: request.method,
     url: pathString + url.search,
     originalUrl: pathString + url.search,
     path: pathString,
-    headers: Object.fromEntries(request.headers.entries()),
+    headers: {
+      ...rawHeaders,
+      /* Force the cookie header back in — the Web Request strips it */
+      ...(cookieHeader ? { cookie: cookieHeader } : {}),
+    },
     httpVersion: '1.1',
     httpVersionMajor: 1,
     httpVersionMinor: 1,
@@ -428,8 +432,7 @@ async function bridgeRequest(request, app, context) {
       /*
        * Web API `Headers` objects drop `Set-Cookie` values when using `.set()`.
        * We must use `.append()` to preserve multiple cookie headers (access +
-       * refresh tokens), otherwise the browser never receives them and the
-       * user is instantly logged out.
+       * refresh tokens), otherwise the browser never receives them.
        */
       if (name.toLowerCase() === 'set-cookie') {
         const cookies = Array.isArray(value) ? value : [value];
