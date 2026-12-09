@@ -1,0 +1,1336 @@
+#################################################################################
+# MERGED FILES FOR: vercel-login-debug
+# Generated: Wed,  9 Dec, 2026  4:16:39 PM
+# Files requested: 4
+# Repository root: /c/Users/Dell/OneDrive/Documents/Coding/HOME/marefiyaye
+#################################################################################
+
+================================================================================
+>>> FILE [1/4]: apps/api/src/app.js (333 lines)
+================================================================================
+
+// /**
+//  * ─────────────────────────────────────────────────────────────────────────────
+//  * MAREFIYAYE API — Express Application Assembly
+//  * Path: apps/api/src/app.js
+//  *
+//  * Purpose:
+//  *   Assembles the Express app with security middleware, request parsing,
+//  *   health check, versioned route mounting, and error handling. This file
+//  *   is IMPORTED by both `server.js` (local dev) and `index.js` (Vercel
+//  *   serverless handler) — identical behavior in both environments.
+//  *
+//  * Middleware order matters:
+//  *   1. Security headers           (helmet)
+//  *   2. CORS
+//  *   3. Rate limiting
+//  *   4. Body parsers
+//  *   5. Request logging            (morgan, dev only)
+//  *   6. Health check               (bypasses /api prefix)
+//  *   7. API routes                 (/api/v1/*)
+//  *   8. 404 handler
+//  *   9. Error handler              (must be last)
+//  * ─────────────────────────────────────────────────────────────────────────────
+//  */
+
+// import express from 'express';
+// import helmet from 'helmet';
+// import cors from 'cors';
+// import morgan from 'morgan';
+// import compression from 'compression';
+// import cookieParser from 'cookie-parser';
+// import rateLimit from 'express-rate-limit';
+
+// import config from './config/env.js';
+// import { logger } from './utils/logger.js';
+// import { ok } from './utils/response.js';
+// import { healthCheck } from './db/pool.js';
+// import notFound from './middleware/notFound.middleware.js';
+// import errorHandler from './middleware/error.middleware.js';
+// import apiRouter from './routes/index.js';
+
+// /* ── App Instance ────────────────────────────────────────────────────────── */
+
+// const app = express();
+
+// /* ── Trust proxy (Vercel / any reverse proxy) ─────────────────────────────── */
+
+// app.set('trust proxy', 1);
+
+// /* ── Disable fingerprinting ──────────────────────────────────────────────── */
+
+// app.disable('x-powered-by');
+
+// /* ── 1. Security headers ─────────────────────────────────────────────────── */
+
+// app.use(
+//   helmet({
+//     contentSecurityPolicy: config.app.isProd ? undefined : false,
+//     crossOriginResourcePolicy: { policy: 'cross-origin' },
+//   })
+// );
+
+// /* ── 2. CORS ─────────────────────────────────────────────────────────────── */
+
+// app.use(
+//   cors({
+//     origin: [config.api.webOrigin, config.api.origin],
+//     credentials: true,
+//     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+//     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+//   })
+// );
+
+// /* ── 3. Rate limiting ────────────────────────────────────────────────────── */
+
+// const limiter = rateLimit({
+//   windowMs: config.rateLimit.windowMs,
+//   max: config.rateLimit.max,
+//   standardHeaders: true,
+//   legacyHeaders: false,
+//   message: {
+//     success: false,
+//     error: { code: 'rate_limited', message: 'errors.rateLimited' },
+//   },
+// });
+
+// app.use('/api', limiter);
+
+// /* ── 4. Body parsers ─────────────────────────────────────────────────────── */
+
+// app.use(express.json({ limit: '1mb' }));
+// app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+// app.use(cookieParser());
+// app.use(compression());
+
+// /* ── 5. Request logging (dev only) ───────────────────────────────────────── */
+
+// if (config.app.isDev) {
+//   app.use(
+//     morgan('dev', {
+//       stream: { write: (line) => logger.debug(line.trim()) },
+//     })
+//   );
+// }
+
+// /* ── 6. Health check ─────────────────────────────────────────────────────── */
+
+// app.get('/health', async (_req, res) => {
+//   const dbOk = await healthCheck();
+//   const status = dbOk ? 200 : 503;
+//   return res.status(status).json({
+//     success: dbOk,
+//     data: {
+//       service: 'marefiyaye-api',
+//       env: config.app.env,
+//       uptimeSeconds: Math.floor(process.uptime()),
+//       database: dbOk ? 'ok' : 'down',
+//       timestamp: new Date().toISOString(),
+//     },
+//   });
+// });
+
+// /* ── Root ping (helpful for uptime monitors) ─────────────────────────────── */
+
+// app.get('/', (_req, res) => {
+//   return ok(res, {
+//     name: 'MAREFIYAYE API',
+//     version: 'v1',
+//     docs: '/api/v1',
+//   });
+// });
+
+// /* ── 7. API routes ───────────────────────────────────────────────────────── */
+
+// app.use('/api/v1', apiRouter);
+
+// /* ── 8. 404 ──────────────────────────────────────────────────────────────── */
+
+// app.use(notFound);
+
+// /* ── 9. Error handler ────────────────────────────────────────────────────── */
+
+// app.use(errorHandler);
+
+// export default app;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MAREFIYAYE API — Express Application Assembly
+ * Path: apps/api/src/app.js
+ *
+ * Purpose:
+ *   Assembles the Express app with security middleware, request parsing,
+ *   health check, versioned route mounting, and error handling. This file
+ *   is IMPORTED by both `server.js` (local dev) and `index.js` (Vercel
+ *   serverless handler) — identical behavior in both environments.
+ *
+ *   Service identity labels derive from the shared platform config — the
+ *   platform-wide single source of truth.
+ *
+ * Middleware order matters:
+ *   1. Security headers           (helmet)
+ *   2. CORS
+ *   3. Rate limiting
+ *   4. Body parsers
+ *   5. Request logging            (morgan, dev only)
+ *   6. Health check               (bypasses /api prefix)
+ *   7. API routes                 (/api/v1/*)
+ *   8. 404 handler
+ *   9. Error handler              (must be last)
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import morgan from 'morgan';
+import compression from 'compression';
+import cookieParser from 'cookie-parser';
+import rateLimit from 'express-rate-limit';
+
+import { platformConfig } from '@marefiyaye/shared/platform';
+import config from './config/env.js';
+import { logger } from './utils/logger.js';
+import { ok } from './utils/response.js';
+import { healthCheck } from './db/pool.js';
+import notFound from './middleware/notFound.middleware.js';
+import errorHandler from './middleware/error.middleware.js';
+import apiRouter from './routes/index.js';
+
+/* ── App Instance ────────────────────────────────────────────────────────── */
+
+const app = express();
+
+/* ── Trust proxy (Vercel / any reverse proxy) ─────────────────────────────── */
+
+app.set('trust proxy', 1);
+
+/* ── Disable fingerprinting ──────────────────────────────────────────────── */
+
+app.disable('x-powered-by');
+
+/* ── 1. Security headers ─────────────────────────────────────────────────── */
+
+app.use(
+  helmet({
+    contentSecurityPolicy: config.app.isProd ? undefined : false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+
+/* ── 2. CORS ─────────────────────────────────────────────────────────────── */
+
+app.use(
+  cors({
+    origin: [config.api.webOrigin, config.api.origin],
+    credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  })
+);
+
+/* ── 3. Rate limiting ────────────────────────────────────────────────────── */
+
+const limiter = rateLimit({
+  windowMs: config.rateLimit.windowMs,
+  max: config.rateLimit.max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: { code: 'rate_limited', message: 'errors.rateLimited' },
+  },
+});
+
+app.use('/api', limiter);
+
+/* ── 4. Body parsers ─────────────────────────────────────────────────────── */
+
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use(cookieParser());
+app.use(compression());
+
+/* ── 5. Request logging (dev only) ───────────────────────────────────────── */
+
+if (config.app.isDev) {
+  app.use(
+    morgan('dev', {
+      stream: { write: (line) => logger.debug(line.trim()) },
+    })
+  );
+}
+
+/* ── 6. Health check ─────────────────────────────────────────────────────── */
+
+app.get('/health', async (_req, res) => {
+  const dbOk = await healthCheck();
+  const status = dbOk ? 200 : 503;
+  return res.status(status).json({
+    success: dbOk,
+    data: {
+      service: platformConfig.service.id,
+      env: config.app.env,
+      uptimeSeconds: Math.floor(process.uptime()),
+      database: dbOk ? 'ok' : 'down',
+      timestamp: new Date().toISOString(),
+    },
+  });
+});
+
+/* ── Root ping (helpful for uptime monitors) ─────────────────────────────── */
+
+app.get('/', (_req, res) => {
+  return ok(res, {
+    name: platformConfig.service.apiName,
+    version: platformConfig.service.apiVersion,
+    docs: `/api/${platformConfig.service.apiVersion}`,
+  });
+});
+
+/* ── 7. API routes ───────────────────────────────────────────────────────── */
+
+app.use('/api/v1', apiRouter);
+
+/* ── 8. 404 ──────────────────────────────────────────────────────────────── */
+
+app.use(notFound);
+
+/* ── 9. Error handler ────────────────────────────────────────────────────── */
+
+app.use(errorHandler);
+
+export default app;
+================================================================================
+<<< END FILE [1/4]: apps/api/src/app.js
+================================================================================
+
+================================================================================
+>>> FILE [2/4]: apps/api/src/config/env.js (181 lines)
+================================================================================
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MAREFIYAYE API — Environment Loader
+ * Path: apps/api/src/config/env.js
+ *
+ * Purpose:
+ *   Single source of truth for every environment variable in the API.
+ *   Loads `.env.local` (dev) or `.env` (production), validates every value
+ *   with Zod, and exports a frozen typed config object.
+ *
+ * Rules:
+ *   - NOTHING in the API reads `process.env` directly except this file.
+ *   - Missing or malformed env vars cause an immediate, descriptive crash
+ *     at boot — fail fast, fail loud.
+ *   - All defaults documented here mirror `.env.example`.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+/* ── Resolve app root regardless of CWD ──────────────────────────────────── */
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const APP_ROOT = path.resolve(__dirname, '..', '..');
+
+/* ── Load .env.local (dev) or .env (prod) ────────────────────────────────── */
+
+const envLocalPath = path.join(APP_ROOT, '.env.local');
+const envPath = path.join(APP_ROOT, '.env');
+
+if (fs.existsSync(envLocalPath)) {
+  dotenv.config({ path: envLocalPath });
+} else if (fs.existsSync(envPath)) {
+  dotenv.config({ path: envPath });
+}
+
+/* ── Schema ──────────────────────────────────────────────────────────────── */
+
+const booleanFromString = z
+  .union([z.boolean(), z.string()])
+  .transform((value) => {
+    if (typeof value === 'boolean') return value;
+    return ['1', 'true', 'yes', 'on'].includes(value.toLowerCase());
+  });
+
+const envSchema = z.object({
+  /* ── Runtime ── */
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+
+  /* ── API ── */
+  API_PORT: z.coerce.number().int().min(1).max(65535).default(5000),
+  API_ORIGIN: z.string().url().default('http://localhost:5000'),
+  WEB_ORIGIN: z.string().url().default('http://localhost:3000'),
+
+  /* ── Database ── */
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+  DATABASE_SSL: booleanFromString.default(true),
+  DATABASE_POOL_MIN: z.coerce.number().int().min(0).default(2),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).default(10),
+  DATABASE_IDLE_TIMEOUT_MS: z.coerce.number().int().min(0).default(30_000),
+  DATABASE_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(0).default(5_000),
+
+  /* ── JWT ── */
+  JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be ≥ 32 chars'),
+  JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be ≥ 32 chars'),
+  JWT_ACCESS_EXPIRES: z.string().default('15m'),
+  JWT_REFRESH_EXPIRES: z.string().default('7d'),
+  JWT_ISSUER: z.string().default('marefiyaye'),
+
+  /* ── Cookies ── */
+  COOKIE_SECURE: booleanFromString.default(false),
+  COOKIE_SAME_SITE: z.enum(['strict', 'lax', 'none']).default('lax'),
+  COOKIE_DOMAIN: z.string().default(''),
+
+  /* ── Admin Bootstrap ── */
+  ADMIN_EMAIL: z.string().email('ADMIN_EMAIL must be a valid email'),
+  ADMIN_PASSWORD: z.string().min(8, 'ADMIN_PASSWORD must be ≥ 8 chars'),
+  ADMIN_FULL_NAME: z.string().min(2).default('Marefiyaye Admin'),
+  ADMIN_PHONE: z.string().default(''),
+
+  /* ── Rate Limiting ── */
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(15 * 60 * 1000),
+  RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).default(100),
+
+  /* ── Cloudinary ── */
+  CLOUDINARY_CLOUD_NAME: z.string().min(1, 'CLOUDINARY_CLOUD_NAME is required'),
+  CLOUDINARY_API_KEY: z.string().min(1, 'CLOUDINARY_API_KEY is required'),
+  CLOUDINARY_API_SECRET: z.string().min(1, 'CLOUDINARY_API_SECRET is required'),
+  CLOUDINARY_FOLDER: z.string().default('marefiyaye'),
+  CLOUDINARY_UPLOAD_PRESET: z.string().default('unsigned'),
+
+  /* ── Uploads ── */
+  UPLOAD_MAX_FILE_SIZE_MB: z.coerce.number().int().min(1).max(50).default(5),
+
+  /* ── Logging ── */
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+});
+
+/* ── Validate ────────────────────────────────────────────────────────────── */
+
+const parseResult = envSchema.safeParse(process.env);
+
+if (!parseResult.success) {
+  const issues = parseResult.error.issues
+    .map((issue) => `  • ${issue.path.join('.')}: ${issue.message}`)
+    .join('\n');
+
+  // Use raw console — logger itself may depend on env.
+  console.error('\n[config/env] ❌ Invalid environment configuration:\n');
+  console.error(issues);
+  console.error('\n[config/env] Check apps/api/.env.example for the full contract.\n');
+  process.exit(1);
+}
+
+const raw = parseResult.data;
+
+/* ── Derived / frozen config export ──────────────────────────────────────── */
+
+export const config = Object.freeze({
+  app: {
+    env: raw.NODE_ENV,
+    isDev: raw.NODE_ENV === 'development',
+    isProd: raw.NODE_ENV === 'production',
+    isTest: raw.NODE_ENV === 'test',
+  },
+  api: {
+    port: raw.API_PORT,
+    origin: raw.API_ORIGIN,
+    webOrigin: raw.WEB_ORIGIN,
+  },
+  db: {
+    url: raw.DATABASE_URL,
+    ssl: raw.DATABASE_SSL,
+    poolMin: raw.DATABASE_POOL_MIN,
+    poolMax: raw.DATABASE_POOL_MAX,
+    idleTimeoutMs: raw.DATABASE_IDLE_TIMEOUT_MS,
+    connectionTimeoutMs: raw.DATABASE_CONNECTION_TIMEOUT_MS,
+  },
+  jwt: {
+    accessSecret: raw.JWT_ACCESS_SECRET,
+    refreshSecret: raw.JWT_REFRESH_SECRET,
+    accessExpires: raw.JWT_ACCESS_EXPIRES,
+    refreshExpires: raw.JWT_REFRESH_EXPIRES,
+    issuer: raw.JWT_ISSUER,
+  },
+  cookie: {
+    secure: raw.COOKIE_SECURE,
+    sameSite: raw.COOKIE_SAME_SITE,
+    domain: raw.COOKIE_DOMAIN || undefined,
+  },
+  admin: {
+    email: raw.ADMIN_EMAIL,
+    password: raw.ADMIN_PASSWORD,
+    fullName: raw.ADMIN_FULL_NAME,
+    phone: raw.ADMIN_PHONE || null,
+  },
+  rateLimit: {
+    windowMs: raw.RATE_LIMIT_WINDOW_MS,
+    max: raw.RATE_LIMIT_MAX_REQUESTS,
+  },
+  cloudinary: {
+    cloudName: raw.CLOUDINARY_CLOUD_NAME,
+    apiKey: raw.CLOUDINARY_API_KEY,
+    apiSecret: raw.CLOUDINARY_API_SECRET,
+    folder: raw.CLOUDINARY_FOLDER,
+    uploadPreset: raw.CLOUDINARY_UPLOAD_PRESET,
+  },
+  uploads: {
+    maxFileSizeMb: raw.UPLOAD_MAX_FILE_SIZE_MB,
+    maxFileSizeBytes: raw.UPLOAD_MAX_FILE_SIZE_MB * 1024 * 1024,
+  },
+  logging: {
+    level: raw.LOG_LEVEL,
+  },
+});
+
+export default config;
+================================================================================
+<<< END FILE [2/4]: apps/api/src/config/env.js
+================================================================================
+
+================================================================================
+>>> FILE [3/4]: apps/api/src/db/pool.js (681 lines)
+================================================================================
+
+// /**
+//  * ─────────────────────────────────────────────────────────────────────────────
+//  * MAREFIYAYE API — PostgreSQL Connection Pool
+//  * Path: apps/api/src/db/pool.js
+//  *
+//  * Purpose:
+//  *   Shared `pg.Pool` for the entire API process. Hardened for Neon free tier:
+//  *     - Small pool (2–5) to stay within Neon's per-project connection cap
+//  *     - Long connection timeout so slow cold-starts still succeed
+//  *     - Short idle timeout so Neon can reclaim connections proactively
+//  *     - Automatic retry ONCE on transient errors (timeout, ECONNRESET)
+//  *     - Statement timeout prevents runaway queries
+//  *
+//  * Why these specific values:
+//  *   Neon's free tier allows ~10 concurrent connections shared across all
+//  *   consumers. Pools larger than 5 routinely exhaust that budget and cause
+//  *   "Connection terminated due to connection timeout" errors — the DB refuses
+//  *   the connection, not the network. Keeping the pool small + connection
+//  *   timeout generous is the standard mitigation.
+//  *
+//  * Guarantees:
+//  *   - Every query uses parameterized placeholders ($1, $2, …).
+//  *   - Transient errors retry once with 500ms backoff.
+//  *   - Non-transient errors surface immediately.
+//  * ─────────────────────────────────────────────────────────────────────────────
+//  */
+
+// import pg from 'pg';
+// import config from '../config/env.js';
+// import { logger } from '../utils/logger.js';
+
+// const { Pool } = pg;
+
+// /* ── Constants ───────────────────────────────────────────────────────────── */
+
+// /** Delay before retrying a failed query (ms). */
+// const RETRY_DELAY_MS = 500;
+
+// /** Conservative pool max — overrides config.db.poolMax if larger. */
+// const SAFE_POOL_MAX = 5;
+
+// /** Conservative pool min — Neon free tier prefers fewer persistent conns. */
+// const SAFE_POOL_MIN = 1;
+
+// /** Connection timeout — Neon cold starts can take 8–10s. */
+// const SAFE_CONNECTION_TIMEOUT_MS = 15_000;
+
+// /** Idle timeout — release connections quickly so Neon can reclaim them. */
+// const SAFE_IDLE_TIMEOUT_MS = 10_000;
+
+// /** Per-statement timeout — prevents runaway queries blocking the pool. */
+// const SAFE_STATEMENT_TIMEOUT_MS = 30_000;
+
+// /* ── Transient error detection ──────────────────────────────────────────── */
+
+// /**
+//  * Postgres / network error codes that indicate a transient connection issue.
+//  * Safe to retry once — the query never committed.
+//  *
+//  * @see https://www.postgresql.org/docs/current/errcodes-appendix.html
+//  */
+// const TRANSIENT_PG_CODES = new Set([
+//   'ECONNRESET',
+//   'ECONNREFUSED',
+//   'ETIMEDOUT',
+//   'EPIPE',
+//   '57P01',
+//   '57P02',
+//   '57P03',
+// ]);
+
+// /**
+//  * Substring matchers for transient error messages. Catches Neon-specific
+//  * messages that use a non-standard code.
+//  */
+// const TRANSIENT_MESSAGES = [
+//   'connection terminated',
+//   'connection timeout',
+//   'client has encountered a connection error',
+//   'server closed the connection',
+//   'connection ended',
+// ];
+
+// /**
+//  * Returns true if the error is worth retrying.
+//  *
+//  * @param {Error & { code?: string }} err
+//  * @returns {boolean}
+//  */
+// function isTransient(err) {
+//   if (!err) return false;
+//   if (err.code && TRANSIENT_PG_CODES.has(err.code)) return true;
+//   const msg = String(err.message || '').toLowerCase();
+//   return TRANSIENT_MESSAGES.some((phrase) => msg.includes(phrase));
+// }
+
+// /**
+//  * Sleeps for the given number of milliseconds.
+//  *
+//  * @param {number} ms
+//  * @returns {Promise<void>}
+//  */
+// function sleep(ms) {
+//   return new Promise((resolve) => setTimeout(resolve, ms));
+// }
+
+// /* ── Pool instance ──────────────────────────────────────────────────────── */
+
+// /**
+//  * Effective pool size — capped for Neon free tier safety.
+//  * Config values above SAFE_POOL_MAX are silently reduced with a warning.
+//  */
+// const effectiveMax = Math.min(config.db.poolMax, SAFE_POOL_MAX);
+// const effectiveMin = Math.min(config.db.poolMin, SAFE_POOL_MIN);
+
+// if (config.db.poolMax > SAFE_POOL_MAX) {
+//   logger.warn('[db] pool max reduced for Neon safety', {
+//     requested: config.db.poolMax,
+//     applied: effectiveMax,
+//   });
+// }
+
+// const poolConfig = {
+//   connectionString: config.db.url,
+//   min: effectiveMin,
+//   max: effectiveMax,
+//   idleTimeoutMillis: SAFE_IDLE_TIMEOUT_MS,
+//   connectionTimeoutMillis: SAFE_CONNECTION_TIMEOUT_MS,
+//   /* Per-statement timeout — Postgres will cancel after this */
+//   statement_timeout: SAFE_STATEMENT_TIMEOUT_MS,
+//   /* Prevent Neon from closing sockets mid-query */
+//   keepAlive: true,
+//   keepAliveInitialDelayMillis: 10_000,
+// };
+
+// if (config.db.ssl) {
+//   poolConfig.ssl = { rejectUnauthorized: false };
+// }
+
+// export const pool = new Pool(poolConfig);
+
+// /* ── Pool event logging ──────────────────────────────────────────────────── */
+
+// /**
+//  * Logs each new client — useful for measuring pool churn in dev.
+//  */
+// pool.on('connect', () => {
+//   logger.debug('[db] new client connected to pool');
+// });
+
+// /**
+//  * Logs each client acquisition.
+//  */
+// pool.on('acquire', () => {
+//   logger.debug('[db] client acquired');
+// });
+
+// /**
+//  * Logs each client removal.
+//  */
+// pool.on('remove', () => {
+//   logger.debug('[db] client removed from pool');
+// });
+
+// /**
+//  * Logs idle client errors. These are usually recoverable — pg-pool
+//  * transparently replaces the client on next acquire.
+//  */
+// pool.on('error', (err) => {
+//   logger.error('[db] idle client error', {
+//     message: err.message,
+//     code: err.code,
+//   });
+// });
+
+// /* ── Public query helper ─────────────────────────────────────────────────── */
+
+// /**
+//  * Executes a single query. Retries ONCE on transient connection errors.
+//  *
+//  * @param {string} text    - SQL with $1, $2 placeholders
+//  * @param {Array} [params] - parameter values
+//  * @returns {Promise<import('pg').QueryResult>}
+//  */
+// export async function query(text, params) {
+//   const start = Date.now();
+//   try {
+//     const result = await pool.query(text, params);
+//     logger.debug('[db] query', { durationMs: Date.now() - start, rows: result.rowCount });
+//     return result;
+//   } catch (err) {
+//     if (!isTransient(err)) {
+//       logger.error('[db] query failed', {
+//         message: err.message,
+//         code: err.code,
+//         text: text?.slice(0, 120),
+//       });
+//       throw err;
+//     }
+
+//     logger.warn('[db] transient error — retrying once', {
+//       message: err.message,
+//       code: err.code,
+//       backoffMs: RETRY_DELAY_MS,
+//     });
+//     await sleep(RETRY_DELAY_MS);
+
+//     try {
+//       const retryStart = Date.now();
+//       const result = await pool.query(text, params);
+//       logger.debug('[db] query (retried)', {
+//         durationMs: Date.now() - retryStart,
+//         rows: result.rowCount,
+//       });
+//       return result;
+//     } catch (retryErr) {
+//       logger.error('[db] query failed after retry', {
+//         message: retryErr.message,
+//         code: retryErr.code,
+//         text: text?.slice(0, 120),
+//       });
+//       throw retryErr;
+//     }
+//   }
+// }
+
+// /* ── Transactions ────────────────────────────────────────────────────────── */
+
+// /**
+//  * Runs a callback inside a transaction. Retries ONCE on transient errors
+//  * (entire transaction retried — safe because nothing was committed).
+//  *
+//  * @template T
+//  * @param {(client: { query: (text: string, params?: Array) => Promise<import('pg').QueryResult> }) => Promise<T>} fn
+//  * @returns {Promise<T>}
+//  */
+// export async function withTransaction(fn) {
+//   const attempt = async () => {
+//     const client = await pool.connect();
+//     try {
+//       await client.query('BEGIN');
+//       const wrapped = { query: (text, params) => client.query(text, params) };
+//       const result = await fn(wrapped);
+//       await client.query('COMMIT');
+//       return result;
+//     } catch (err) {
+//       try {
+//         await client.query('ROLLBACK');
+//       } catch (rollbackErr) {
+//         logger.error('[db] rollback failed', { message: rollbackErr.message });
+//       }
+//       throw err;
+//     } finally {
+//       client.release();
+//     }
+//   };
+
+//   try {
+//     return await attempt();
+//   } catch (err) {
+//     if (isTransient(err)) {
+//       logger.warn('[db] transient transaction error — retrying once', {
+//         message: err.message,
+//         code: err.code,
+//       });
+//       await sleep(RETRY_DELAY_MS);
+//       return attempt();
+//     }
+//     throw err;
+//   }
+// }
+
+// /* ── Health & warmup ─────────────────────────────────────────────────────── */
+
+// /**
+//  * Verifies the pool can talk to the database. Retries the check up to 3
+//  * times with 1s backoff so cold Neon starts succeed.
+//  *
+//  * @returns {Promise<boolean>}
+//  */
+// export async function healthCheck() {
+//   for (let attempt = 1; attempt <= 3; attempt++) {
+//     try {
+//       await pool.query('SELECT 1');
+//       return true;
+//     } catch (err) {
+//       logger.warn('[db] health check attempt ' + attempt + ' failed', {
+//         message: err.message,
+//         code: err.code,
+//       });
+//       if (attempt < 3) await sleep(1000);
+//     }
+//   }
+//   logger.error('[db] health check failed after 3 attempts');
+//   return false;
+// }
+
+// /**
+//  * Warms up the pool by acquiring a connection and running a trivial query.
+//  * Called once at boot so the first real request doesn't pay the cold-start
+//  * cost.
+//  *
+//  * @returns {Promise<boolean>}
+//  */
+// export async function warmup() {
+//   try {
+//     const start = Date.now();
+//     await pool.query('SELECT 1');
+//     logger.info('[db] pool warmed up', { durationMs: Date.now() - start });
+//     return true;
+//   } catch (err) {
+//     logger.warn('[db] pool warmup failed', {
+//       message: err.message,
+//       code: err.code,
+//     });
+//     return false;
+//   }
+// }
+
+// /**
+//  * Gracefully drains the pool. Called on process shutdown.
+//  */
+// export async function closePool() {
+//   logger.info('[db] closing pool');
+//   await pool.end();
+// }
+
+// export default pool;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MAREFIYAYE API — PostgreSQL Connection Pool
+ * Path: apps/api/src/db/pool.js
+ *
+ * Purpose:
+ *   Shared `pg.Pool` for the entire API process. Hardened for Neon:
+ *     - Small pool to stay within Neon's connection cap
+ *     - Long connection timeout so slow cold-starts still succeed
+ *     - Short idle timeout so Neon can reclaim connections proactively
+ *     - Automatic retry ONCE on transient errors (timeout, ECONNRESET)
+ *     - Statement timeout prevents runaway queries
+ *
+ * Environment-aware pool sizing:
+ *   - Local dev (long-running process): max 5 connections.
+ *   - Vercel serverless (many cold-starting functions): max 1 connection
+ *     per invocation. Neon's PgBouncer pooler (URL suffix `-pooler`)
+ *     multiplexes those single connections across the fleet, so total
+ *     concurrent connections stay well under Neon's 10-connection cap.
+ *
+ *   Without this split, 5 concurrent serverless invocations × 5 connections
+ *   each = 25 connections → Neon resets the excess with ECONNRESET → 500s.
+ *
+ * Guarantees:
+ *   - Every query uses parameterized placeholders ($1, $2, …).
+ *   - Transient errors retry once with 500ms backoff.
+ *   - Non-transient errors surface immediately.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import pg from 'pg';
+import config from '../config/env.js';
+import { logger } from '../utils/logger.js';
+
+const { Pool } = pg;
+
+/* ── Environment detection ───────────────────────────────────────────────── */
+
+/**
+ * True when running inside a Vercel serverless function.
+ * Vercel sets `VERCEL=1` on every deployment and function invocation.
+ * `VERCEL_ENV` is `production`, `preview`, or `development`.
+ */
+const IS_VERCEL = process.env.VERCEL === '1';
+
+/* ── Constants ───────────────────────────────────────────────────────────── */
+
+/** Delay before retrying a failed query (ms). */
+const RETRY_DELAY_MS = 500;
+
+/**
+ * Pool size cap.
+ *   - Vercel: 1 connection per function invocation. Neon's PgBouncer
+ *     pooler multiplexes them → total stays safe.
+ *   - Local:   5 connections for concurrent dev requests.
+ */
+const SAFE_POOL_MAX = IS_VERCEL ? 1 : 5;
+
+/** Conservative pool min — Neon prefers fewer persistent conns. */
+const SAFE_POOL_MIN = 0;
+
+/** Connection timeout — Neon cold starts can take 8–10s. */
+const SAFE_CONNECTION_TIMEOUT_MS = 15_000;
+
+/** Idle timeout — release connections quickly so Neon can reclaim them. */
+const SAFE_IDLE_TIMEOUT_MS = 10_000;
+
+/** Per-statement timeout — prevents runaway queries blocking the pool. */
+const SAFE_STATEMENT_TIMEOUT_MS = 30_000;
+
+/* ── Transient error detection ──────────────────────────────────────────── */
+
+const TRANSIENT_PG_CODES = new Set([
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'ETIMEDOUT',
+  'EPIPE',
+  '57P01',
+  '57P02',
+  '57P03',
+]);
+
+const TRANSIENT_MESSAGES = [
+  'connection terminated',
+  'connection timeout',
+  'client has encountered a connection error',
+  'server closed the connection',
+  'connection ended',
+];
+
+/**
+ * Returns true if the error is worth retrying.
+ *
+ * @param {Error & { code?: string }} err
+ * @returns {boolean}
+ */
+function isTransient(err) {
+  if (!err) return false;
+  if (err.code && TRANSIENT_PG_CODES.has(err.code)) return true;
+  const msg = String(err.message || '').toLowerCase();
+  return TRANSIENT_MESSAGES.some((phrase) => msg.includes(phrase));
+}
+
+/**
+ * Sleeps for the given number of milliseconds.
+ *
+ * @param {number} ms
+ * @returns {Promise<void>}
+ */
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/* ── Pool instance ──────────────────────────────────────────────────────── */
+
+const effectiveMax = Math.min(config.db.poolMax, SAFE_POOL_MAX);
+const effectiveMin = Math.min(config.db.poolMin, SAFE_POOL_MIN);
+
+if (config.db.poolMax > SAFE_POOL_MAX) {
+  logger.warn('[db] pool max reduced for environment safety', {
+    environment: IS_VERCEL ? 'vercel' : 'local',
+    requested: config.db.poolMax,
+    applied: effectiveMax,
+  });
+}
+
+const poolConfig = {
+  connectionString: config.db.url,
+  min: effectiveMin,
+  max: effectiveMax,
+  idleTimeoutMillis: SAFE_IDLE_TIMEOUT_MS,
+  connectionTimeoutMillis: SAFE_CONNECTION_TIMEOUT_MS,
+  /* Per-statement timeout — Postgres will cancel after this */
+  statement_timeout: SAFE_STATEMENT_TIMEOUT_MS,
+  /* Prevent Neon from closing sockets mid-query */
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10_000,
+};
+
+if (config.db.ssl) {
+  poolConfig.ssl = { rejectUnauthorized: false };
+}
+
+export const pool = new Pool(poolConfig);
+
+/* ── Pool event logging ──────────────────────────────────────────────────── */
+
+pool.on('connect', () => {
+  logger.debug('[db] new client connected to pool');
+});
+
+pool.on('acquire', () => {
+  logger.debug('[db] client acquired');
+});
+
+pool.on('remove', () => {
+  logger.debug('[db] client removed from pool');
+});
+
+pool.on('error', (err) => {
+  logger.error('[db] idle client error', {
+    message: err.message,
+    code: err.code,
+  });
+});
+
+/* ── Public query helper ─────────────────────────────────────────────────── */
+
+/**
+ * Executes a single query. Retries ONCE on transient connection errors.
+ *
+ * @param {string} text    - SQL with $1, $2 placeholders
+ * @param {Array} [params] - parameter values
+ * @returns {Promise<import('pg').QueryResult>}
+ */
+export async function query(text, params) {
+  const start = Date.now();
+  try {
+    const result = await pool.query(text, params);
+    logger.debug('[db] query', { durationMs: Date.now() - start, rows: result.rowCount });
+    return result;
+  } catch (err) {
+    if (!isTransient(err)) {
+      logger.error('[db] query failed', {
+        message: err.message,
+        code: err.code,
+        text: text?.slice(0, 120),
+      });
+      throw err;
+    }
+
+    logger.warn('[db] transient error — retrying once', {
+      message: err.message,
+      code: err.code,
+      backoffMs: RETRY_DELAY_MS,
+    });
+    await sleep(RETRY_DELAY_MS);
+
+    try {
+      const retryStart = Date.now();
+      const result = await pool.query(text, params);
+      logger.debug('[db] query (retried)', {
+        durationMs: Date.now() - retryStart,
+        rows: result.rowCount,
+      });
+      return result;
+    } catch (retryErr) {
+      logger.error('[db] query failed after retry', {
+        message: retryErr.message,
+        code: retryErr.code,
+        text: text?.slice(0, 120),
+      });
+      throw retryErr;
+    }
+  }
+}
+
+/* ── Transactions ────────────────────────────────────────────────────────── */
+
+/**
+ * Runs a callback inside a transaction. Retries ONCE on transient errors.
+ *
+ * @template T
+ * @param {(client: { query: (text: string, params?: Array) => Promise<import('pg').QueryResult> }) => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export async function withTransaction(fn) {
+  const attempt = async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const wrapped = { query: (text, params) => client.query(text, params) };
+      const result = await fn(wrapped);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackErr) {
+        logger.error('[db] rollback failed', { message: rollbackErr.message });
+      }
+      throw err;
+    } finally {
+      client.release();
+    }
+  };
+
+  try {
+    return await attempt();
+  } catch (err) {
+    if (isTransient(err)) {
+      logger.warn('[db] transient transaction error — retrying once', {
+        message: err.message,
+        code: err.code,
+      });
+      await sleep(RETRY_DELAY_MS);
+      return attempt();
+    }
+    throw err;
+  }
+}
+
+/* ── Health & warmup ─────────────────────────────────────────────────────── */
+
+/**
+ * Verifies the pool can talk to the database.
+ *
+ * @returns {Promise<boolean>}
+ */
+export async function healthCheck() {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await pool.query('SELECT 1');
+      return true;
+    } catch (err) {
+      logger.warn('[db] health check attempt ' + attempt + ' failed', {
+        message: err.message,
+        code: err.code,
+      });
+      if (attempt < 3) await sleep(1000);
+    }
+  }
+  logger.error('[db] health check failed after 3 attempts');
+  return false;
+}
+
+/**
+ * Warms up the pool by acquiring a connection and running a trivial query.
+ *
+ * @returns {Promise<boolean>}
+ */
+export async function warmup() {
+  try {
+    const start = Date.now();
+    await pool.query('SELECT 1');
+    logger.info('[db] pool warmed up', { durationMs: Date.now() - start });
+    return true;
+  } catch (err) {
+    logger.warn('[db] pool warmup failed', {
+      message: err.message,
+      code: err.code,
+    });
+    return false;
+  }
+}
+
+/**
+ * Gracefully drains the pool. Called on process shutdown.
+ */
+export async function closePool() {
+  logger.info('[db] closing pool');
+  await pool.end();
+}
+
+export default pool;
+================================================================================
+<<< END FILE [3/4]: apps/api/src/db/pool.js
+================================================================================
+
+================================================================================
+>>> FILE [4/4]: apps/api/src/utils/response.js (89 lines)
+================================================================================
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MAREFIYAYE API — Standard Response Envelope
+ * Path: apps/api/src/utils/response.js
+ *
+ * Purpose:
+ *   Every controller responds through these helpers so clients always
+ *   receive the same JSON shape:
+ *
+ *     Success:  { success: true,  data: <payload>, meta?: {...} }
+ *     Error:    { success: false, error: { code, message, field?, details? } }
+ *
+ *   `message` is always an i18n key or a plain string — the web client
+ *   translates i18n keys via its I18nContext.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+/**
+ * Sends a successful response.
+ * @param {import('express').Response} res
+ * @param {*} data
+ * @param {object} [options]
+ * @param {number} [options.status=200]
+ * @param {object} [options.meta]
+ */
+export function ok(res, data, { status = 200, meta } = {}) {
+  const body = { success: true, data };
+  if (meta) body.meta = meta;
+  return res.status(status).json(body);
+}
+
+/**
+ * Sends a 201 Created response.
+ * @param {import('express').Response} res
+ * @param {*} data
+ */
+export function created(res, data) {
+  return ok(res, data, { status: 201 });
+}
+
+/**
+ * Sends a 204 No Content response.
+ * @param {import('express').Response} res
+ */
+export function noContent(res) {
+  return res.status(204).end();
+}
+
+/**
+ * Sends a structured error response.
+ * @param {import('express').Response} res
+ * @param {object} params
+ * @param {number} params.status
+ * @param {string} params.code      — e.g. 'validation.failed', 'auth.unauthorized'
+ * @param {string} params.message   — i18n key or plain message
+ * @param {string} [params.field]   — optional field name for form errors
+ * @param {*} [params.details]      — optional extra diagnostics
+ */
+export function fail(res, { status, code, message, field, details }) {
+  const error = { code, message };
+  if (field) error.field = field;
+  if (details !== undefined) error.details = details;
+  return res.status(status).json({ success: false, error });
+}
+
+/**
+ * Common error shorthands.
+ */
+export const errors = Object.freeze({
+  badRequest: (res, message = 'errors.generic', field) =>
+    fail(res, { status: 400, code: 'bad_request', message, field }),
+
+  unauthorized: (res, message = 'errors.unauthorized') =>
+    fail(res, { status: 401, code: 'unauthorized', message }),
+
+  forbidden: (res, message = 'errors.forbidden') =>
+    fail(res, { status: 403, code: 'forbidden', message }),
+
+  notFound: (res, message = 'errors.notFound') =>
+    fail(res, { status: 404, code: 'not_found', message }),
+
+  conflict: (res, message = 'errors.conflict') =>
+    fail(res, { status: 409, code: 'conflict', message }),
+
+  rateLimited: (res, message = 'errors.rateLimited') =>
+    fail(res, { status: 429, code: 'rate_limited', message }),
+
+  serverError: (res, message = 'errors.generic') =>
+    fail(res, { status: 500, code: 'server_error', message }),
+});
+================================================================================
+<<< END FILE [4/4]: apps/api/src/utils/response.js
+================================================================================
+
+#################################################################################
+# SUMMARY
+#   Requested : 4
+#   Included  : 4
+#   Missing   : 0
+#   Skipped   : 0
+# MISSING FILES: none
+# SKIPPED FILES: none
+#################################################################################
