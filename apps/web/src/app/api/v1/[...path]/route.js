@@ -8,23 +8,17 @@
 //  *   app. Runs on Next.js 15 (Web API `Request`), so we convert the Web API
 //  *   `Request` to a Node-style `req`/`res` pair before invoking Express.
 //  *
-//  * Why we DON'T use `serverless-http`:
-//  *   `serverless-http` v3.2 assumes a Node.js `IncomingMessage` and mutates
-//  *   `request.body`. In Next.js 15, the request is a Web API `Request` whose
-//  *   `.body` is a **read-only getter** — hence:
-//  *     "TypeError: Cannot set property body of #<Request> which has only a getter"
-//  *   This is a known incompatibility. The fix is to adapt the request/response
-//  *   ourselves.
-//  *
-//  * Local dev:
-//  *   The client-side `api.js` wrapper calls `http://localhost:5000/api/v1`
-//  *   directly. This route is bypassed in development (see `lib/env.js`).
-//  *
-//  * Production (Vercel):
-//  *   This route is the single API entry point. All auth, listings, bookings,
-//  *   payments, admin, etc. requests flow through it.
+//  * Why we use Readable.from:
+//  *   `raw-body` (used internally by express.json()) relies on the `req` object
+//  *   being a real Node.js stream. If we pass a plain object, `raw-body` crashes
+//  *   on Vercel with `TypeError: Cannot read properties of undefined (reading
+//  *   'Symbol(kState)')`. Wrapping the body buffer in a `Readable` stream 
+//  *   provides the native stream methods (`removeListener`, etc.) that Express 
+//  *   and raw-body require to process POST requests safely.
 //  * ─────────────────────────────────────────────────────────────────────────────
 //  */
+
+// import { Readable } from 'node:stream';
 
 // export const runtime = 'nodejs';
 // export const dynamic = 'force-dynamic';
@@ -91,36 +85,27 @@
 // /**
 //  * Converts a Web API `Request` + Express app into a Web API `Response`.
 //  *
-//  * Approach:
-//  *   - Build a minimal Node-style `req` object from the Web API `Request`.
-//  *   - Build a minimal Node-style `res` object that collects status, headers,
-//  *     and body chunks.
-//  *   - Invoke the Express app with `(req, res)`.
-//  *   - Convert the collected response into a Web API `Response`.
-//  *
-//  * This is the pattern Next.js recommends for bridging Express in App Router
-//  * until native Express support lands. It's a ~60-line shim, no dependencies.
-//  *
 //  * @param {Request} request
 //  * @param {import('express').Express} app
 //  * @param {{ params: Promise<{ path: string[] }> }} context
 //  * @returns {Promise<Response>}
 //  */
 // async function bridgeRequest(request, app, context) {
-//   /* ── Resolve the original path (Next.js strips the `[...path]` prefix) */
 //   const { path } = await context.params;
 //   const pathString = '/api/v1/' + (Array.isArray(path) ? path.join('/') : '');
 //   const url = new URL(request.url);
 
-//   /* ── Read the body (only for non-GET/HEAD) */
+//   /* Read the body (only for non-GET/HEAD) */
 //   let bodyBuffer = Buffer.alloc(0);
 //   if (request.method !== 'GET' && request.method !== 'HEAD' && request.body) {
 //     const arrayBuf = await request.arrayBuffer();
 //     bodyBuffer = Buffer.from(arrayBuf);
 //   }
 
-//   /* ── Build a minimal Node-style request */
-//   const req = {
+//   /* ── Build a minimal Node-style request using a real Readable stream ── */
+//   const reqStream = Readable.from(bodyBuffer.length > 0 ? [bodyBuffer] : []);
+
+//   const req = Object.assign(reqStream, {
 //     method: request.method,
 //     url: pathString + url.search,
 //     originalUrl: pathString + url.search,
@@ -143,13 +128,9 @@
 //     header(header) {
 //       return this.headers[header.toLowerCase()];
 //     },
-//     /* Body stream interface (needed by some Express middlewares) */
-//     async *[Symbol.asyncIterator]() {
-//       if (bodyBuffer.length) yield bodyBuffer;
-//     },
-//   };
+//   });
 
-//   /* ── Build a minimal Node-style response */
+//   /* ── Build a minimal Node-style response ── */
 //   const resHeaders = new Headers();
 //   let resStatus = 200;
 //   const chunks = [];
@@ -213,10 +194,7 @@
 //     finished: false,
 //   };
 
-//   /* ── Body parsers need the raw body attached before Express reads it */
-//   req.body = bodyBuffer.length > 0 ? bodyBuffer : undefined;
-
-//   /* ── Invoke Express and wait for the response to finish */
+//   /* ── Invoke Express and wait for the response to finish ── */
 //   await new Promise((resolve, reject) => {
 //     try {
 //       app(req, res);
@@ -241,7 +219,7 @@
 //     }
 //   });
 
-//   /* ── Build the final Response */
+//   /* ── Build the final Response ── */
 //   const finalBody = chunks.length > 0 ? Buffer.concat(chunks) : null;
 
 //   return new Response(finalBody, {
@@ -296,11 +274,6 @@
 
 
 
-
-
-
-
-
 /**
  * ─────────────────────────────────────────────────────────────────────────────
  * MAREFIYAYE WEB — API Proxy Bridge
@@ -318,6 +291,12 @@
  *   'Symbol(kState)')`. Wrapping the body buffer in a `Readable` stream 
  *   provides the native stream methods (`removeListener`, etc.) that Express 
  *   and raw-body require to process POST requests safely.
+ *
+ * Cookie Preservation:
+ *   The Web API `Headers` object silently drops `Set-Cookie` headers when
+ *   iterated or stringified. We explicitly use `append()` for `Set-Cookie`
+ *   and pass the Headers object directly into the `Response` constructor
+ *   to ensure auth cookies reach the browser and prevent auto-logout.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -446,6 +425,17 @@ async function bridgeRequest(request, app, context) {
       return this;
     },
     setHeader(name, value) {
+      /*
+       * Web API `Headers` objects drop `Set-Cookie` values when using `.set()`.
+       * We must use `.append()` to preserve multiple cookie headers (access +
+       * refresh tokens), otherwise the browser never receives them and the
+       * user is instantly logged out.
+       */
+      if (name.toLowerCase() === 'set-cookie') {
+        const cookies = Array.isArray(value) ? value : [value];
+        cookies.forEach((cookie) => resHeaders.append('set-cookie', cookie));
+        return this;
+      }
       resHeaders.set(name, Array.isArray(value) ? value.join(', ') : String(value));
       return this;
     },
@@ -460,7 +450,7 @@ async function bridgeRequest(request, app, context) {
       this.statusCode = code;
       if (headers) {
         for (const [k, v] of Object.entries(headers)) {
-          resHeaders.set(k, Array.isArray(v) ? v.join(', ') : String(v));
+          this.setHeader(k, v);
         }
       }
       return this;
@@ -501,16 +491,13 @@ async function bridgeRequest(request, app, context) {
   await new Promise((resolve, reject) => {
     try {
       app(req, res);
-      /* If the response already finished synchronously, resolve immediately */
       if (res.finished) return resolve();
-      /* Otherwise, poll until the response is finished */
       const interval = setInterval(() => {
         if (res.finished) {
           clearInterval(interval);
           resolve();
         }
       }, 5);
-      /* Safety timeout — abort after 25 seconds */
       setTimeout(() => {
         clearInterval(interval);
         if (!res.finished) {
