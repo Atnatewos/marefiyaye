@@ -521,24 +521,20 @@ async function bridgeRequest(request, app, context) {
   /* ── Build the final Response ── */
   const finalBody = chunks.length > 0 ? Buffer.concat(chunks) : null;
 
-  /* 
-   * CRITICAL: Set-Cookie headers must be appended individually. 
-   * Node.js `Headers` objects ONLY preserve Set-Cookie when using `.append()`.
-   * Multiple Set-Cookie headers are joined with commas in the final Response,
-   * which is what the browser expects for individual cookies.
+  /*
+   * Set-Cookie headers are stored separately and appended individually.
+   * Next.js's Response constructor passes them through verbatim when the
+   * response is not intercepted by `headers()` in next.config.js (which is
+   * why that config excludes /api/v1/*).
    */
   setCookieHeaders.forEach((cookie) => {
     resHeaders.append('set-cookie', cookie);
   });
 
-  /* Expose Set-Cookie and authorization headers to the browser */
-  resHeaders.append('access-control-expose-headers', 'set-cookie, authorization');
-
   return new Response(finalBody, {
     status: resStatus,
     headers: resHeaders,
   });
-}
 
 /* ── Next.js route handlers ──────────────────────────────────────────────── */
 
