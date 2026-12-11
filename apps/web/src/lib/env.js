@@ -87,23 +87,14 @@
 
 
 
-
 /**
  * ─────────────────────────────────────────────────────────────────────────────
  * MAREFIYAYE WEB — Env Loader
  * Path: apps/web/src/lib/env.js
  *
  * Purpose:
- *   Single source of truth for client-safe environment variables. The only
- *   file in the web app that touches `process.env` directly.
- *
- *   Brand identity (appName/appNameAm) delegates to the shared platform
- *   config — the platform-wide single source of truth. NEXT_PUBLIC_APP_NAME
- *   remains honored as a deployment-level override for back-compat.
- *
- *   Values are read at build time by Next.js (NEXT_PUBLIC_* is inlined).
- *   Do NOT read secrets here — anything exported here is visible in the
- *   browser bundle.
+ *   Single source of truth for client-safe environment variables.
+ *   ...
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -111,7 +102,7 @@ import { platformConfig } from '@marefiyaye/shared/platform';
 
 /* ── Read + validate ─────────────────────────────────────────────────────── */
 
-const rawApiBase = process.env.NEXT_PUBLIC_API_BASE_URL || '/api/v1';
+const rawApiBase = process.env.NEXT_PUBLIC_API_BASE_URL || 'https://marefiyaye-api.vercel.app/api/v1';
 const rawAppName = process.env.NEXT_PUBLIC_APP_NAME || platformConfig.identity.name;
 const rawAppNameAm = process.env.NEXT_PUBLIC_APP_NAME_AM || platformConfig.identity.nameAm;
 const rawDefaultLang = process.env.NEXT_PUBLIC_DEFAULT_LANG || 'en';
