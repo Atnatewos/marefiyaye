@@ -213,7 +213,6 @@
 
 
 
-
 /**
  * ─────────────────────────────────────────────────────────────────────────────
  * MAREFIYAYE API — Environment Loader
@@ -326,6 +325,7 @@ if (!parseResult.success) {
     .map((issue) => `  • ${issue.path.join('.')}: ${issue.message}`)
     .join('\n');
 
+  // Use raw console — logger itself may depend on env.
   console.error('\n[config/env] ❌ Invalid environment configuration:\n');
   console.error(issues);
   console.error('\n[config/env] Check apps/api/.env.example for the full contract.\n');
@@ -366,13 +366,13 @@ export const config = Object.freeze({
   cookie: {
     /* 
      * Environment-aware defaults:
-     * - Production: secure=true, sameSite=lax (Vercel uses HTTPS)
-     * - Development: secure=false, sameSite=lax (localhost uses HTTP)
+     * - Production: secure=true, sameSite=none (required for cross-origin)
+     * - Development: secure=false, sameSite=lax (localhost)
      */
     secure: raw.COOKIE_SECURE !== undefined 
       ? raw.COOKIE_SECURE 
       : raw.NODE_ENV === 'production',
-    sameSite: raw.COOKIE_SAME_SITE || 'lax',
+    sameSite: raw.COOKIE_SAME_SITE || (raw.NODE_ENV === 'production' ? 'none' : 'lax'),
     domain: raw.COOKIE_DOMAIN || undefined,
   },
   admin: {

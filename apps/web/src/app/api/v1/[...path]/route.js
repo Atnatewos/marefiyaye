@@ -273,7 +273,6 @@
 
 
 
-
 /**
  * ─────────────────────────────────────────────────────────────────────────────
  * MAREFIYAYE WEB — API Proxy Bridge
@@ -291,8 +290,9 @@
  *      manually and attach it to `req.headers.cookie` so Express can read
  *      the auth tokens.
  *   3. The Web API `Headers` object silently drops `Set-Cookie` headers when
- *      using `.set()`. We must use `.append()` to preserve multiple tokens
- *      and send them back to the browser.
+ *      using `.set()`. We use `.append()` and pass a proper Response.
+ *   4. The `Headers` object DOES NOT expose Set-Cookie in Node runtime by
+ *      default. We must call `getSetCookie()` to preserve them properly.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -418,6 +418,8 @@ async function bridgeRequest(request, app, context) {
 
   /* ── Build a minimal Node-style response ── */
   const resHeaders = new Headers();
+  /* Separate array for Set-Cookie headers — Headers drops them otherwise */
+  const setCookieHeaders = [];
   let resStatus = 200;
   const chunks = [];
 
@@ -429,17 +431,21 @@ async function bridgeRequest(request, app, context) {
       return this;
     },
     setHeader(name, value) {
-      /*
-       * Web API `Headers` objects drop `Set-Cookie` values when using `.set()`.
-       * We must use `.append()` to preserve multiple cookie headers (access +
-       * refresh tokens), otherwise the browser never receives them.
-       */
       if (name.toLowerCase() === 'set-cookie') {
         const cookies = Array.isArray(value) ? value : [value];
-        cookies.forEach((cookie) => resHeaders.append('set-cookie', cookie));
+        cookies.forEach((cookie) => setCookieHeaders.push(String(cookie)));
         return this;
       }
       resHeaders.set(name, Array.isArray(value) ? value.join(', ') : String(value));
+      return this;
+    },
+    appendHeader(name, value) {
+      if (name.toLowerCase() === 'set-cookie') {
+        const cookies = Array.isArray(value) ? value : [value];
+        cookies.forEach((cookie) => setCookieHeaders.push(String(cookie)));
+        return this;
+      }
+      resHeaders.append(name, Array.isArray(value) ? value.join(', ') : String(value));
       return this;
     },
     getHeader(name) {
@@ -483,7 +489,7 @@ async function bridgeRequest(request, app, context) {
       resHeaders.set('location', url);
       this.finished = true;
     },
-    on() { /* noop — Express registers listeners we don't need */ },
+    on() { /* noop */ },
     once() { /* noop */ },
     emit() { /* noop */ },
     removeListener() { /* noop */ },
@@ -514,6 +520,19 @@ async function bridgeRequest(request, app, context) {
 
   /* ── Build the final Response ── */
   const finalBody = chunks.length > 0 ? Buffer.concat(chunks) : null;
+
+  /* 
+   * CRITICAL: Set-Cookie headers must be appended individually. 
+   * Node.js `Headers` objects ONLY preserve Set-Cookie when using `.append()`.
+   * Multiple Set-Cookie headers are joined with commas in the final Response,
+   * which is what the browser expects for individual cookies.
+   */
+  setCookieHeaders.forEach((cookie) => {
+    resHeaders.append('set-cookie', cookie);
+  });
+
+  /* Expose Set-Cookie and authorization headers to the browser */
+  resHeaders.append('access-control-expose-headers', 'set-cookie, authorization');
 
   return new Response(finalBody, {
     status: resStatus,
