@@ -97,44 +97,57 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
+
+/**
+ * MAREFIYAYE WEB — Environment Configuration
+ *
+ * Browser requests use the same-origin Next.js API proxy.
+ * Server-side requests connect directly to the Express API.
+ */
+
 import { platformConfig } from '@marefiyaye/shared/platform';
 
-/* ── Read + validate ─────────────────────────────────────────────────────── */
-
-/* 
- * We explicitly default to '/api/v1' so that in production, the Next.js
- * bridge (apps/web/src/app/api/v1/[...path]/route.js) handles the routing
- * internally, ensuring cookies are set correctly without cross-domain issues.
- */
-const rawApiBase = process.env.NEXT_PUBLIC_API_BASE_URL || '/api/v1';
-const rawAppName = process.env.NEXT_PUBLIC_APP_NAME || platformConfig.identity.name;
-const rawAppNameAm = process.env.NEXT_PUBLIC_APP_NAME_AM || platformConfig.identity.nameAm;
-const rawDefaultLang = process.env.NEXT_PUBLIC_DEFAULT_LANG || 'en';
-const rawDefaultTheme = process.env.NEXT_PUBLIC_DEFAULT_THEME || 'light';
-const rawCloudinaryCloud = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || '';
-
-/* ── In development, Next.js runs on :3000 while the API runs on :5000. ─────── */
 const isDev = process.env.NODE_ENV === 'development';
 
-function resolveApiBase() {
-  if (isDev && rawApiBase.startsWith('/')) {
-    /* Dev: forward to the standalone Express server */
-    return 'http://localhost:5000/api/v1';
+const browserApiBaseUrl =
+  process.env.NEXT_PUBLIC_API_BASE_URL || '/api/v1';
+
+const serverApiBaseUrl =
+  process.env.API_SERVER_BASE_URL || '';
+
+const rawAppName =
+  process.env.NEXT_PUBLIC_APP_NAME || platformConfig.identity.name;
+
+const rawAppNameAm =
+  process.env.NEXT_PUBLIC_APP_NAME_AM || platformConfig.identity.nameAm;
+
+const rawDefaultLang =
+  process.env.NEXT_PUBLIC_DEFAULT_LANG || 'en';
+
+const rawDefaultTheme =
+  process.env.NEXT_PUBLIC_DEFAULT_THEME || 'light';
+
+const rawCloudinaryCloud =
+  process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || '';
+
+function resolveApiBaseUrl() {
+  if (typeof window !== 'undefined') {
+    return browserApiBaseUrl.replace(/\/+$/, '');
   }
-  return rawApiBase;
+
+  return serverApiBaseUrl.replace(/\/+$/, '');
 }
 
 function resolveDefaultTheme() {
   if (rawDefaultTheme === 'dark' || rawDefaultTheme === 'system') {
     return rawDefaultTheme;
   }
+
   return 'light';
 }
 
-/* ── Frozen export ───────────────────────────────────────────────────────── */
-
 export const env = Object.freeze({
-  apiBaseUrl: resolveApiBase(),
+  apiBaseUrl: resolveApiBaseUrl(),
   isDev,
   appName: rawAppName,
   appNameAm: rawAppNameAm,
