@@ -102,7 +102,7 @@ import { platformConfig } from '@marefiyaye/shared/platform';
 
 /* ── Read + validate ─────────────────────────────────────────────────────── */
 
-const rawApiBase = process.env.NEXT_PUBLIC_API_BASE_URL || 'https://marefiyaye-api.vercel.app/api/v1';
+const rawApiBase = process.env.NEXT_PUBLIC_API_BASE_URL || '/api/v1';
 const rawAppName = process.env.NEXT_PUBLIC_APP_NAME || platformConfig.identity.name;
 const rawAppNameAm = process.env.NEXT_PUBLIC_APP_NAME_AM || platformConfig.identity.nameAm;
 const rawDefaultLang = process.env.NEXT_PUBLIC_DEFAULT_LANG || 'en';
