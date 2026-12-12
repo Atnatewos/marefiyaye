@@ -9,6 +9,9 @@
 //  *   is IMPORTED by both `server.js` (local dev) and `index.js` (Vercel
 //  *   serverless handler) — identical behavior in both environments.
 //  *
+//  *   Service identity labels derive from the shared platform config — the
+//  *   platform-wide single source of truth.
+//  *
 //  * Middleware order matters:
 //  *   1. Security headers           (helmet)
 //  *   2. CORS
@@ -30,6 +33,7 @@
 // import cookieParser from 'cookie-parser';
 // import rateLimit from 'express-rate-limit';
 
+// import { platformConfig } from '@marefiyaye/shared/platform';
 // import config from './config/env.js';
 // import { logger } from './utils/logger.js';
 // import { ok } from './utils/response.js';
@@ -110,7 +114,7 @@
 //   return res.status(status).json({
 //     success: dbOk,
 //     data: {
-//       service: 'marefiyaye-api',
+//       service: platformConfig.service.id,
 //       env: config.app.env,
 //       uptimeSeconds: Math.floor(process.uptime()),
 //       database: dbOk ? 'ok' : 'down',
@@ -123,9 +127,9 @@
 
 // app.get('/', (_req, res) => {
 //   return ok(res, {
-//     name: 'MAREFIYAYE API',
-//     version: 'v1',
-//     docs: '/api/v1',
+//     name: platformConfig.service.apiName,
+//     version: platformConfig.service.apiVersion,
+//     docs: `/api/${platformConfig.service.apiVersion}`,
 //   });
 // });
 
@@ -173,17 +177,6 @@
 
 
 
-
-
-
-
-
-
-
-
-
-
-
 /**
  * ─────────────────────────────────────────────────────────────────────────────
  * MAREFIYAYE API — Express Application Assembly
@@ -191,23 +184,11 @@
  *
  * Purpose:
  *   Assembles the Express app with security middleware, request parsing,
- *   health check, versioned route mounting, and error handling. This file
- *   is IMPORTED by both `server.js` (local dev) and `index.js` (Vercel
- *   serverless handler) — identical behavior in both environments.
+ *   health check, versioned route mounting, and error handling.
  *
- *   Service identity labels derive from the shared platform config — the
- *   platform-wide single source of truth.
- *
- * Middleware order matters:
- *   1. Security headers           (helmet)
- *   2. CORS
- *   3. Rate limiting
- *   4. Body parsers
- *   5. Request logging            (morgan, dev only)
- *   6. Health check               (bypasses /api prefix)
- *   7. API routes                 (/api/v1/*)
- *   8. 404 handler
- *   9. Error handler              (must be last)
+ * CORS:
+ *   Uses `config.api.webOrigin` (from WEB_ORIGIN env var) to allow the
+ *   frontend to make cross-origin requests with credentials (cookies).
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -251,6 +232,13 @@ app.use(
 
 /* ── 2. CORS ─────────────────────────────────────────────────────────────── */
 
+/**
+ * Strict CORS configuration.
+ * 
+ * In development, `WEB_ORIGIN` is http://localhost:3000.
+ * In production, `WEB_ORIGIN` is https://marefiyaye.vercel.app.
+ * Both are allowed explicitly. Credentials (cookies) are enabled.
+ */
 app.use(
   cors({
     origin: [config.api.webOrigin, config.api.origin],
