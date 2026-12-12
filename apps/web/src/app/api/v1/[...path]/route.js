@@ -207,6 +207,23 @@
 
 
 
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MAREFIYAYE WEB — API Proxy Bridge
+ * Path: apps/web/src/app/api/v1/[...path]/route.js
+ *
+ * Purpose:
+ *   Catch-all route that forwards every `/api/v1/*` request to the Express
+ *   app. Runs on Next.js 15 (Web API `Request`), so we convert the Web API
+ *   `Request` to a Node-style `req`/`res` pair before invoking Express.
+ *
+ * Critical Requirements:
+ *   1. Express and raw-body require a real Node.js Stream.
+ *   2. The Web API `Request` strips the `Cookie` header. We must re-inject it.
+ *   3. The Web API `Headers` object drops `Set-Cookie` headers. We use `.append()`.
+ *   4. Cookies must be rewritten to use the proxy domain, not the API domain.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
 
 import { env } from '@/lib/env.js';
 
@@ -312,9 +329,25 @@ async function proxyRequest(request, context) {
        * API cookies must be host-only. Remove any Domain attribute
        * so the browser associates them with marefiyaye.vercel.app.
        */
-      const hostOnlyCookie = cookie.replace(
+      let hostOnlyCookie = cookie.replace(
         /;\s*Domain=[^;]*/gi,
         ''
+      );
+
+      /*
+       * CRITICAL FIX: Rewrite the refresh cookie's path.
+       *
+       * The API sets the refresh cookie with Path=/api/v1/auth.
+       * Because the browser saves it with that path, it will never be
+       * sent on requests to /api/v1/auth/refresh on the proxy domain.
+       * 
+       * We rewrite it to Path=/ so the browser sends it on every
+       * request through the proxy, and the proxy can then forward it
+       * to the API.
+       */
+      hostOnlyCookie = hostOnlyCookie.replace(
+        /;\s*Path=\/api\/v1\/auth\b/gi,
+        '; Path=/'
       );
 
       responseHeaders.append('set-cookie', hostOnlyCookie);
