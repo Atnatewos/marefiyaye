@@ -94,7 +94,6 @@
  *
  * Purpose:
  *   Single source of truth for client-safe environment variables.
- *   ...
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -102,6 +101,11 @@ import { platformConfig } from '@marefiyaye/shared/platform';
 
 /* ── Read + validate ─────────────────────────────────────────────────────── */
 
+/* 
+ * We explicitly default to '/api/v1' so that in production, the Next.js
+ * bridge (apps/web/src/app/api/v1/[...path]/route.js) handles the routing
+ * internally, ensuring cookies are set correctly without cross-domain issues.
+ */
 const rawApiBase = process.env.NEXT_PUBLIC_API_BASE_URL || '/api/v1';
 const rawAppName = process.env.NEXT_PUBLIC_APP_NAME || platformConfig.identity.name;
 const rawAppNameAm = process.env.NEXT_PUBLIC_APP_NAME_AM || platformConfig.identity.nameAm;
@@ -109,9 +113,7 @@ const rawDefaultLang = process.env.NEXT_PUBLIC_DEFAULT_LANG || 'en';
 const rawDefaultTheme = process.env.NEXT_PUBLIC_DEFAULT_THEME || 'light';
 const rawCloudinaryCloud = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || '';
 
-/* ── In development, Next.js runs on :3000 while the API runs on :5000.
-      Fetch from the API directly. In production, both live behind one
-      origin, so `/api/v1` works without CORS. */
+/* ── In development, Next.js runs on :3000 while the API runs on :5000. ─────── */
 const isDev = process.env.NODE_ENV === 'development';
 
 function resolveApiBase() {
