@@ -178,10 +178,10 @@
  *   appear here — everything resolves through CSS custom properties so the
  *   admin panel can re-theme the entire site at runtime.
  *
- *   IMPORTANT: Semantic colors (`bg`, `fg`, `border`, etc.) use the
- *   `<alpha-value>` placeholder. Without this, Tailwind v3 cannot parse
- *   the CSS variable and the utility classes (e.g., `bg-bg`) will silently
- *   fail to compile, resulting in transparent elements.
+ *   IMPORTANT: Semantic colors (`surface`, `content`, `border`, etc.) use
+ *   the `<alpha-value>` placeholder. We renamed `bg` to `surface` and `fg`
+ *   to `content` to prevent collisions with Tailwind's `bg-*` and `text-*`
+ *   utility prefixes, which silently fail in Tailwind v3.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -234,9 +234,9 @@ module.exports = {
           dark:    'rgb(var(--color-favorite-dark) / <alpha-value>)',
         },
 
-        /* ── Semantic surface colors (NOW alpha-aware) ── */
-        bg:          'rgb(var(--color-bg)          / <alpha-value>)',
-        fg:          'rgb(var(--color-fg)          / <alpha-value>)',
+        /* ── Semantic surface colors (Renamed to fix collision) ── */
+        surface:     'rgb(var(--color-bg)          / <alpha-value>)',
+        content:     'rgb(var(--color-fg)          / <alpha-value>)',
         muted:       'rgb(var(--color-muted)       / <alpha-value>)',
         border:      'rgb(var(--color-border)      / <alpha-value>)',
         ring:        'rgb(var(--color-ring)        / <alpha-value>)',

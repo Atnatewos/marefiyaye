@@ -198,18 +198,18 @@ export default function BookingWidget({ listing }) {
               className="grid grid-cols-2 divide-x divide-border cursor-pointer"
             >
               <div className="p-3">
-                <span className="block text-[10px] font-extrabold text-fg uppercase tracking-wider">
+                <span className="block text-[10px] font-extrabold text-content uppercase tracking-wider">
                   {t('listings.widget.checkIn')}
                 </span>
-                <span className="block text-sm font-semibold text-fg mt-0.5">
+                <span className="block text-sm font-semibold text-content mt-0.5">
                   {checkIn ? dayjs(checkIn).format('MMM D') : t('listings.widget.addDate')}
                 </span>
               </div>
               <div className="p-3">
-                <span className="block text-[10px] font-extrabold text-fg uppercase tracking-wider">
+                <span className="block text-[10px] font-extrabold text-content uppercase tracking-wider">
                   {t('listings.widget.checkOut')}
                 </span>
-                <span className="block text-sm font-semibold text-fg mt-0.5">
+                <span className="block text-sm font-semibold text-content mt-0.5">
                   {checkOut ? dayjs(checkOut).format('MMM D') : t('listings.widget.addDate')}
                 </span>
               </div>
@@ -229,10 +229,10 @@ export default function BookingWidget({ listing }) {
                 className="w-full p-3 text-left flex items-center justify-between hover:bg-neutral-50 dark:hover:bg-neutral-800/50 rounded-b-md"
               >
                 <div>
-                  <span className="block text-[10px] font-extrabold text-fg uppercase tracking-wider">
+                  <span className="block text-[10px] font-extrabold text-content uppercase tracking-wider">
                     {t('listings.widget.guests')}
                   </span>
-                  <span className="block text-sm font-semibold text-fg mt-0.5">
+                  <span className="block text-sm font-semibold text-content mt-0.5">
                     {guestSummary}
                   </span>
                 </div>
@@ -242,7 +242,7 @@ export default function BookingWidget({ listing }) {
               </button>
 
               {showGuests && (
-                <div className="absolute left-0 right-0 top-full mt-2 z-50 bg-bg border border-border rounded-lg shadow-modal">
+                <div className="absolute left-0 right-0 top-full mt-2 z-50 bg-surface border border-border rounded-lg shadow-modal">
                   <GuestPicker
                     value={guests}
                     onChange={setGuests}

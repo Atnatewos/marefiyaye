@@ -4,20 +4,19 @@
  * Path: apps/web/src/app/globals.css
  *
  * Order matters:
- *   1. Tailwind base/components/utilities
- *   2. tokens.css      — design tokens
- *   3. responsive.css  — responsive scale + fluid typography
- *   4. components.css  — hand-written extras
+ *   1. External imports   — MUST be at the top for CSS spec compliance
+ *   2. Tailwind directives
+ *   3. Base layer styles
  * ─────────────────────────────────────────────────────────────────────────────
  */
-
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
 
 @import '../styles/tokens.css';
 @import '../styles/responsive.css';
 @import '../styles/components.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 @layer base {
   html {
