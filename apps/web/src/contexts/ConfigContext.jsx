@@ -11,7 +11,9 @@
  *     - features            — feature flags for conditional UI
  *     - refresh()           — re-fetch config (used after admin updates)
  *
- *   Also injects CSS variable overrides at runtime for theme changes.
+ *   Injects runtime CSS variable overrides on <html> when the admin updates
+ *   theme settings. Each setting maps to the token whose semantic role
+ *   matches the setting's meaning.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -24,13 +26,6 @@ const ConfigContext = createContext(null);
 
 /* ── Helpers ─────────────────────────────────────────────────────────────── */
 
-/**
- * Converts a hex color (#RRGGBB) to an RGB triplet string "R G B" usable
- * in `--color-*` CSS variables. Falls back to null if invalid.
- *
- * @param {string} hex
- * @returns {string|null}
- */
 function hexToRgbTriplet(hex) {
   if (typeof hex !== 'string') return null;
   const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex.trim());
@@ -43,7 +38,6 @@ function hexToRgbTriplet(hex) {
 export function ConfigProvider({ initialSettings = {}, children }) {
   const [settings, setSettings] = useState(initialSettings);
 
-  /* Apply theme overrides from config on mount + whenever settings change */
   useEffect(() => {
     if (typeof document === 'undefined') return;
 
@@ -54,7 +48,7 @@ export function ConfigProvider({ initialSettings = {}, children }) {
 
     if (primary) root.style.setProperty('--color-brand-500', primary);
     if (hover) root.style.setProperty('--color-brand-600', hover);
-    if (contrast) root.style.setProperty('--color-brand-50', contrast);
+    if (contrast) root.style.setProperty('--color-primary-contrast', contrast);
 
     if (settings['theme.radius_sm']) root.style.setProperty('--radius-sm', settings['theme.radius_sm']);
     if (settings['theme.radius_md']) root.style.setProperty('--radius-md', settings['theme.radius_md']);
@@ -100,8 +94,6 @@ export function ConfigProvider({ initialSettings = {}, children }) {
 
   return <ConfigContext.Provider value={value}>{children}</ConfigContext.Provider>;
 }
-
-/* ── Consumer hook ───────────────────────────────────────────────────────── */
 
 export function useConfig() {
   const ctx = useContext(ConfigContext);

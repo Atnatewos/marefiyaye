@@ -3,10 +3,16 @@
  * MAREFIYAYE WEB — Global Stylesheet
  * Path: apps/web/src/app/globals.css
  *
- * Order matters:
- *   1. External imports   — MUST be at the top for CSS spec compliance
- *   2. Tailwind directives
- *   3. Base layer styles
+ * Purpose:
+ *   Entry stylesheet for the Next.js app. Inlines the design tokens, responsive
+ *   scale, and component CSS, then emits Tailwind's base, component, and
+ *   utility layers.
+ *
+ *   The semantic surface safety-net rules live directly in this file (not in
+ *   an imported stylesheet) so they are guaranteed to land in the compiled
+ *   `layout.css` chunk alongside the Tailwind utilities. Each rule resolves
+ *   through the `--color-*` token with an explicit fallback, so the utility
+ *   always produces a valid color even if a token is missing from the cascade.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -18,39 +24,67 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-  html {
-    font-family: var(--font-sans);
-    background-color: rgb(var(--color-bg));
-    color: rgb(var(--color-fg));
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
-  }
+/* ── Semantic surface safety net ──────────────────────────────────────────
+   Placed after `@tailwind utilities` so it wins the cascade on equal
+   specificity. The `!important` flag also beats inline `style` attributes
+   bound to the same token. Each declaration uses `var(--color-*)` with a
+   numeric RGB fallback.
+   ─────────────────────────────────────────────────────────────────────────── */
 
-  body {
-    min-height: 100vh;
-    transition:
-      background-color var(--duration-normal) var(--ease-out),
-      color            var(--duration-normal) var(--ease-out);
-  }
+.bg-bg {
+  background-color: rgb(var(--color-bg, 255 255 255)) !important;
+}
+.dark .bg-bg {
+  background-color: rgb(var(--color-bg, 20 20 20)) !important;
+}
 
-  [lang='am'] {
-    font-family: var(--font-ethiopic);
-  }
+.bg-fg {
+  background-color: rgb(var(--color-fg, 23 23 23)) !important;
+}
+.dark .bg-fg {
+  background-color: rgb(var(--color-fg, 245 245 245)) !important;
+}
 
-  ::selection {
-    background: rgb(var(--color-brand-500));
-    color: white;
-  }
+.bg-muted {
+  background-color: rgb(var(--color-muted, 115 115 115)) !important;
+}
 
-  input[type='number']::-webkit-inner-spin-button,
-  input[type='number']::-webkit-outer-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-  }
-  input[type='number'] {
-    -moz-appearance: textfield;
-    appearance: textfield;
-  }
+.bg-border {
+  background-color: rgb(var(--color-border, 229 229 229)) !important;
+}
+
+.bg-overlay {
+  background-color: rgb(var(--color-overlay, 0 0 0)) !important;
+}
+
+.bg-placeholder {
+  background-color: rgb(var(--color-placeholder, 156 163 175)) !important;
+}
+
+.bg-success-bg {
+  background-color: rgb(var(--color-success-bg, 240 253 244)) !important;
+}
+.bg-warning-bg {
+  background-color: rgb(var(--color-warning-bg, 255 251 235)) !important;
+}
+.bg-danger-bg {
+  background-color: rgb(var(--color-danger-bg, 254 242 242)) !important;
+}
+.bg-info-bg {
+  background-color: rgb(var(--color-info-bg, 239 246 255)) !important;
+}
+
+.text-fg {
+  color: rgb(var(--color-fg, 23 23 23)) !important;
+}
+.dark .text-fg {
+  color: rgb(var(--color-fg, 245 245 245)) !important;
+}
+
+.text-muted {
+  color: rgb(var(--color-muted, 115 115 115)) !important;
+}
+
+.border-border {
+  border-color: rgb(var(--color-border, 229 229 229)) !important;
 }

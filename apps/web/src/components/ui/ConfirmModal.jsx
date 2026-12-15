@@ -4,24 +4,9 @@
  * Path: apps/web/src/components/ui/ConfirmModal.jsx
  *
  * Purpose:
- *   Purpose-built confirmation dialog. Used for destructive or irreversible
- *   actions: delete, logout, publish, cancel, approve, reject.
- *
- *   Visually distinct from the generic Modal:
- *     - Centered card with an accent icon (danger/primary/warning)
- *     - Single decisive question
- *     - Optional short description
- *     - Exactly two actions: cancel (secondary) + confirm (primary/danger)
- *     - Loading state on the confirm button during async ops
- *     - Escape key OR cancel button = safe path
- *
- *   Controlled component:
- *     - Parent decides `open`
- *     - Parent controls `isLoading` during async confirm
- *     - Parent handles the resolved action
- *
- *   For the imperative `await confirm(...)` API, use `useConfirm()`
- *   from `hooks/useConfirm.js` — it wires this modal for you.
+ *   Purpose-built confirmation dialog. Uses the strengthened `shadow-modal`
+ *   token plus a visible border so the card reads as a floating surface even
+ *   against a white page background.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -35,12 +20,6 @@ import {
 import { cn } from '@/lib/utils.js';
 import Button from './Button.jsx';
 
-/* ── Variant config ──────────────────────────────────────────────────────── */
-
-/**
- * Each variant defines an accent color and a default icon. The icon can be
- * overridden by passing an `icon` prop.
- */
 const VARIANTS = {
   danger: {
     icon: Trash2,
@@ -80,8 +59,6 @@ const VARIANTS = {
   },
 };
 
-/* ── Component ───────────────────────────────────────────────────────────── */
-
 export default function ConfirmModal({
   open,
   onCancel,
@@ -98,7 +75,6 @@ export default function ConfirmModal({
   const cancelRef = useRef(null);
   const previouslyFocusedRef = useRef(null);
 
-  /* Lock body scroll + focus management + escape key */
   useEffect(() => {
     if (!open) return;
 
@@ -115,7 +91,6 @@ export default function ConfirmModal({
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    /* Focus the cancel button — the safe choice — by default */
     const t = setTimeout(() => cancelRef.current?.focus(), 30);
 
     return () => {
@@ -126,7 +101,6 @@ export default function ConfirmModal({
     };
   }, [open, onCancel, loading]);
 
-  /* Focus trap between cancel and confirm */
   const onKeyDown = (e) => {
     if (e.key !== 'Tab' || !dialogRef.current) return;
     const focusables = dialogRef.current.querySelectorAll(
@@ -164,11 +138,11 @@ export default function ConfirmModal({
         ref={dialogRef}
         onKeyDown={onKeyDown}
         className={cn(
-          'bg-bg border border-border rounded-xl shadow-modal w-full max-w-sm',
+          'bg-bg text-fg border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-modal w-full max-w-sm',
           'p-6 animate-scale-in'
         )}
+        style={{ backgroundColor: 'rgb(var(--color-bg))' }}
       >
-        {/* Icon */}
         <div
           className={cn(
             'w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4',
@@ -178,12 +152,8 @@ export default function ConfirmModal({
           <Icon className={cn('w-6 h-6', v.iconColor)} />
         </div>
 
-        {/* Copy */}
         <div className="text-center space-y-2 mb-6">
-          <h2
-            id="confirm-title"
-            className="text-lg font-extrabold text-fg"
-          >
+          <h2 id="confirm-title" className="text-lg font-extrabold text-fg">
             {title}
           </h2>
           {description && (
@@ -193,7 +163,6 @@ export default function ConfirmModal({
           )}
         </div>
 
-        {/* Actions */}
         <div className="flex gap-3">
           <Button
             ref={cancelRef}

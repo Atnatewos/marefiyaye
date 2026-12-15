@@ -25,5 +25,8 @@
   },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "postcss-import": "^15.1.0"
   }
 }

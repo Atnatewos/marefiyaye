@@ -4,33 +4,24 @@
  * Path: apps/web/src/styles/components.css
  *
  * Purpose:
- *   Hand-written CSS for the ~5% of styling Tailwind cannot express cleanly:
- *     - WebKit scrollbar pseudo-elements
- *     - Compound hover targets (parent:hover .child)
- *     - Keyframe animations
- *     - Range-selection styling on the calendar
- *
- *   Rule: this file stays under ~100 lines. If a style can be a Tailwind
- *   utility, it goes in JSX — not here.
+ *   Hand-written CSS for rules Tailwind cannot express cleanly: scrollbar
+ *   pseudo-elements, compound hover targets, keyframe animations, calendar
+ *   range-selection, and focus-ring polish.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
-/* ── Thin scrollbars (Tailwind cannot target ::-webkit-scrollbar) ────────── */
-
+/* ── Thin scrollbars ── */
 .scrollbar-thin::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
-
 .scrollbar-thin::-webkit-scrollbar-track {
   background: transparent;
 }
-
 .scrollbar-thin::-webkit-scrollbar-thumb {
   background: rgb(var(--color-neutral-300));
   border-radius: 9999px;
 }
-
 .dark .scrollbar-thin::-webkit-scrollbar-thumb {
   background: rgb(var(--color-neutral-700));
 }
@@ -38,143 +29,75 @@
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }
-
 .scrollbar-hide {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 
-/* ── Property card hover (compound selector — child scales) ──────────────── */
-
+/* ── Property card hover ── */
 .property-card:hover .property-card__image {
   transform: scale(1.05);
 }
 
-/* ── Calendar range selection ────────────────────────────────────────────── */
-
+/* ── Calendar range selection ── */
 .calendar-day--in-range {
   background: rgb(var(--color-brand-50));
   color: rgb(var(--color-brand-600));
 }
-
 .dark .calendar-day--in-range {
   background: rgb(var(--color-neutral-700));
   color: rgb(var(--color-neutral-50));
 }
-
 .calendar-day--edge {
   background: rgb(var(--color-neutral-900));
-  color: white;
+  color: rgb(255, 255, 255);
 }
-
 .dark .calendar-day--edge {
   background: rgb(var(--color-neutral-50));
   color: rgb(var(--color-neutral-900));
 }
 
-/* ── Keyframes ───────────────────────────────────────────────────────────── */
-
+/* ── Keyframes ── */
 @keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
-
 @keyframes fade-in {
   from { opacity: 0; }
   to   { opacity: 1; }
 }
-
 @keyframes slide-in-right {
-  from {
-    opacity: 0;
-    transform: translateX(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+  from { opacity: 0; transform: translateX(20px); }
+  to   { opacity: 1; transform: translateX(0); }
 }
-
+@keyframes slide-in-left {
+  from { opacity: 0; transform: translateX(-20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
 @keyframes scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
 }
 
 .animate-fade-up {
   animation: fade-up var(--duration-normal) var(--ease-out);
 }
-
 .animate-fade-in {
   animation: fade-in var(--duration-fast) var(--ease-out);
 }
-
 .animate-slide-in-right {
   animation: slide-in-right var(--duration-normal) var(--ease-out);
 }
-
+.animate-slide-in-left {
+  animation: slide-in-left var(--duration-normal) var(--ease-out);
+}
 .animate-scale-in {
   animation: scale-in var(--duration-fast) var(--ease-out);
 }
 
-/* ── Focus ring polish ───────────────────────────────────────────────────── */
-
+/* ── Focus ring polish ── */
 *:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px rgb(var(--color-ring) / 0.35);
   border-radius: var(--radius-sm);
-}
-
-
-/* ── Brutal fallback for semantic surface colors ──────────────────────────
-   These overrides guarantee that `bg-bg`, `bg-fg`, etc. always render with
-   a valid color, even if Tailwind's `<alpha-value>` substitution fails.
-   The `!important` is intentional — this is a safety net for a known
-   Tailwind v3 + CSS variable interaction bug.
-   ─────────────────────────────────────────────────────────────────────── */
-
-.bg-bg {
-  background-color: rgb(var(--color-bg, 255 255 255)) !important;
-}
-.dark .bg-bg {
-  background-color: rgb(var(--color-bg, 20 20 20)) !important;
-}
-
-.bg-fg {
-  background-color: rgb(var(--color-fg, 23 23 23)) !important;
-}
-.dark .bg-fg {
-  background-color: rgb(var(--color-fg, 245 245 245)) !important;
-}
-
-.bg-muted {
-  background-color: rgb(var(--color-muted, 115 115 115)) !important;
-}
-
-.bg-border {
-  background-color: rgb(var(--color-border, 229 229 229)) !important;
-}
-
-.bg-success-bg {
-  background-color: rgb(var(--color-success-bg, 240 253 244)) !important;
-}
-.bg-warning-bg {
-  background-color: rgb(var(--color-warning-bg, 255 251 235)) !important;
-}
-.bg-danger-bg {
-  background-color: rgb(var(--color-danger-bg, 254 242 242)) !important;
-}
-.bg-info-bg {
-  background-color: rgb(var(--color-info-bg, 239 246 255)) !important;
 }

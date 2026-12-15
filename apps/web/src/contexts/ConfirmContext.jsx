@@ -27,11 +27,6 @@ export function ConfirmProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const resolverRef = useRef(null);
 
-  /**
-   * Opens the modal and returns a promise that resolves to true/false.
-   * @param {object} options
-   * @returns {Promise<boolean>}
-   */
   const confirm = useCallback((options) => {
     if (resolverRef.current) {
       resolverRef.current(false);
