@@ -2,48 +2,89 @@
  * Tigrinya Locale — Home Namespace (Nested Format)
  * Path: packages/shared/src/i18n/locales/ti/home.js
  *
- * Note: The `neighborhoods` keys are place names. City names remain
- * in Latin script (Bole, Kazanchis, Hawassa) because they're used as
- * URL query params. Translating them would break search.
+ * Scope: hero (SEO H1), search pill chrome, filter chrome, city row labels.
+ *
+ * Option labels for regions / property types / amenities / sort live in
+ * the admin config (`search.*` and `features.*_list`), not here. Option
+ * labels for regions / cities / zones / sub-cities / woredas live in the
+ * `locations` namespace.
  */
-
 export default {
   home: {
+    /* SEO-visible H1 (sr-only on the home page) + hero copy that may be
+     * reused by other surfaces (announcements, meta tags, etc.) */
     hero: {
-      title: 'ናይ ዝኾነ ግዜ ኣብ ኢትዮጵያ ናይ ገዛ ድሌት ርኸብ', // Find homes in Ethiopia for any duration
-      subtitle: 'ተደጋጋሚ መዓልታዊ ኪራይ ወይ ነዊሕ ግዜ ኪራይ ብዘይ ደላላ ገዛ', // Flexible daily rentals or long-term lease without broker
+      title: 'ኣብ ኢትዮጵያ ንዝኾነ ግዜ መሕደሪ ረኽበሉ',
+      subtitle: 'ካብ ሓደ ለይቲ ክሳብ ሓደ ዓመት — ዝተረጋገጸ፣ ቀጥታ፣ ከይደላላ ክፍሊት።',
     },
+
+    /* Search pill chrome — segment labels and placeholders */
     search: {
-      where: 'ኣበይ', // WHERE
-      type: 'ዓይነት', // TYPE
-      budget: 'ዝለዓለ ባጀት (ETB)', // MAX BUDGET (ETB)
-      allRegions: 'ኩሉ ክልላት ድሕሪት', // Search all regions
-      allTypes: 'ዝኾነ ዓይነት ንብረት', // Any property type
-      button: 'ድሕሪት', // Search
+      where: 'ኣበይ',
+      when: 'መዓስ',
+      who: 'መን',
+      anywhere: 'ዝኾነ ቦታ',
+      anyweek: 'ዝኾነ ሰሙን',
+      anyduration: 'ዝኾነ ግዜ ቆይታ',
+      addguests: 'ኣጋይሽ ወስኽ',
+      whereto: 'ኣበይ ክትከይድ ትደሊ?',
+      refine: 'ድሌት ኣስተካክል',
     },
+
+    /* Filter chrome */
     filter: {
-      all: 'ኩሎም ገዛታት', // All homes
-      verified: 'ተረጋጊጹ', // Verified
-      furnished: 'ብሓበሬታ ዝተሰናደ', // Furnished
-      wifi: 'ዋይፋይ', // Wifi (borrowed)
-      reset: 'ማጻራሪታት ተመለስ', // Reset filters
+      all: 'ኩሎም ቤታት',
+      filters: 'መጻረዪታት',
+      verified: 'ዝተረጋገጸ',
+      furnished: 'ብኣቕሑ ዝተዳለወ',
+      wifi: 'WiFi',
+      reset: 'መጻረዪታት እንደገና ጀምር',
+      price: 'ህዳሴ ዋጋ',
+      priceMin: 'ትሑት ዋጋ',
+      priceMax: 'ልዑል ዋጋ',
+      stayType: 'ዓይነት ቆይታ',
+      amenities: 'ኣገልግሎታት',
+      apply: 'ውጽኢት ኣርእይ',
+      clear: 'ኩሉ ኣጽርይ',
+      sort: 'ምድርዳር',
     },
+
+    /* Results chrome */
     results: {
-      count: 'ብዝሒ ንብረታት: {count}', // {count} properties
-      countOne: '1 ንብረት', // 1 property
+      count: '{count} ንብረታት',
+      countOne: '1 ንብረት',
+      empty: 'ምስ መጻረዪታትካ ዝሰማማዕ የለን',
+      emptyHint: 'ሓደ መጻረዪ ኣወግድ ወይ ህዳሴ ዋጋ ኣስፍሕ።',
+      reset: 'ኩሎም መጻረዪታት እንደገና ጀምር',
+      filtersApplied: '{count} መጻረዪታት ተግቢሮም',
+      filtersAppliedOne: '1 መጻረዪ ተግቢሩ',
+      clearAll: 'ኩሉ ኣጽርይ',
     },
+
+    /* Empty state on /stays */
     empty: {
-      title: 'ምስ ማጻራሪትካ ዝሰማማዕ ንብረት የለን', // No properties match your filter
-      subtitle: 'ማጻራሪታት ተመለስ ወይ ካልእ ቦታ ምረጽ', // Try resetting search filters or another location
-      cta: 'ማጻራሪታት ተመለስ', // Reset filters
+      title: 'ምስ መጻረዪታትካ ዝሰማማዕ የለን',
+      subtitle: 'መጻረዪታት እንደገና ጀምር ወይ ካልእ ቦታ ምረጽ።',
+      cta: 'መጻረዪታት እንደገና ጀምር',
     },
+
+    /* Neighborhoods (used by old code paths, kept for compatibility) */
     neighborhoods: {
-      bole: 'ቦሌ ኣፓርትመንታት', // Bole Apartments
-      kazanchis: 'ካዛንቺስ ስቱዲዮታት', // Kazanchis Studios
-      hawassa: 'ሐዋሳ ገምጻዊ ገዛታት', // Hawassa Lakeside
-      oldAirport: 'ብሉይ ኣየርፖርት መንበሪ', // Old Airport Residences
-      cmc: 'ሲምሲ ናይ ስድራ ኮንዶታት', // CMC Family Condos
-      bishoftu: 'ቢሾፍቱ ናይ ሰሙን መወዳእታ ቪላታት', // Bishoftu Weekend Villas
+      bole: 'ኣፓርታማታት ቦሌ',
+      kazanchis: 'ስቱዲዮታት ካዛንቺስ',
+      hawassa: 'ጥቓ ቀላይ ሀዋሳ',
+      oldAirport: 'መንበሪ ናይ ቀደም መዕረፊ ነፈርቲ',
+      cmc: 'ኮንዶሚኒየማት ስድራቤት CMC',
+      bishoftu: 'ቪላታት መወዳእታ ሰሙን ቢሾፍቱ',
+    },
+
+    /* City rows — Airbnb-style "Popular stays in {city}" */
+    cityRow: {
+      titlePrefix: 'ተፈተውቲ መሕደሪታት ኣብ {city}',
+      scrollPrev: 'ንድሕሪት ኣስንዕ',
+      scrollNext: 'ንቕድሚት ኣስንዕ',
+      viewAll: 'ኩሉ ርአ',
+      viewAllCount: '{count} ዝርዝራት',
     },
   },
 };

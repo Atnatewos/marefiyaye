@@ -1,76 +1,90 @@
 /**
- * Amharic Locale — Home Namespace (Nested Format)
- * Path: packages/shared/src/i18n/locales/am/home.js
+- English Locale — Home Namespace (Nested Format)
+- Path: packages/shared/src/i18n/locales/en/home.js
  *
- * Scope: hero, search bar labels, filter chrome, landing copy, and the new
- * SearchPill chrome (When/Who segment labels, cascade, results actions).
+- Scope: hero (SEO H1), search pill chrome, filter chrome, city row labels.
  *
- * Amharic translations cover the chrome. Native review of the newest
- * segment labels is welcome — the keys are aligned with the English file.
+- Option labels for regions / property types / amenities / sort live in
+- the admin config (`search.*` and `features.*_list`), not here. Option
+- labels for regions / cities / zones / sub-cities / woredas live in the
+- `locations` namespace.
  */
 export default {
   home: {
+    /* SEO-visible H1 (sr-only on the home page) + hero copy that may be
+- reused by other surfaces (announcements, meta tags, etc.) */
     hero: {
-      title: 'በኢትዮጵያ ውስጥ ለማንኛውም ጊዜ ቆይታ የሚሆኑ ቤቶችን ያግኙ',
-      subtitle: 'ያለ ደላላ ጣልቃ ገብነት ለአጭር ወይም ለረጅም ጊዜ የሚሆኑ ቤቶችን እና ማረፊያዎችን ይከራዩ።',
+      title: 'Turtii kamiiyyuu keessatti Itoophiyaa keessatti manneen argadhaa',
+      subtitle: 'Halkan tokkoo hanga waggaa tokkotti - kan mirkanaa’e, kallattii, kaffaltii dallaalaa malee.',
     },
-    search: {
-      /* Legacy search-bar labels */
-      where: 'የት',
-      type: 'አይነት',
-      budget: 'ከፍተኛ በጀት (ብር)',
-      allRegions: 'በሁሉም ክልሎች ይፈልጉ',
-      allTypes: 'ማንኛውም የንብረት አይነት',
-      button: 'ፈልግ',
 
-      /* SearchPill segment labels + placeholders */
-      when: 'መቼ',
-      who: 'ማን',
-      anywhere: 'የትኛውም ቦታ',
-      anyweek: 'ማንኛውም ሳምንት',
-      anyduration: 'ማንኛውም ቆይታ',
-      addguests: 'እንግዶች ጨምር',
-      whereto: 'የት መሄድ ይፈልጋሉ?',
-      refine: 'ፍለጋ አስተካክል',
+    /* Search pill chrome — segment labels and placeholders */
+    search: {
+      where: 'EESSATTI',
+      when: 'YOOM',
+      who: 'EENYU',
+      anywhere: 'Bakka kamittuu',
+      anyweek: 'Torban kamittuu',
+      anyduration: 'Turtii kamiiyyuu',
+      addguests: 'Keessummoota dabali',
+      whereto: 'Gara eessaa?',
+      refine: 'Barbaacha qulqulleessi',
     },
+
+    /* Filter chrome */
     filter: {
-      all: 'ሁሉም ቤቶች',
-      filters: 'ማጣሪያዎች',
-      verified: 'የተረጋገጠ',
-      furnished: 'የተካረረ',
-      wifi: 'ዋይፋይ',
-      reset: 'ማጣሪያዎችን እንደገና ያስጀምሩ',
-      price: 'የዋጋ ክልል',
-      priceMin: 'ዝቅተኛ ዋጋ',
-      priceMax: 'ከፍተኛ ዋጋ',
-      stayType: 'የቆይታ ዓይነት',
-      amenities: 'አገልግሎቶች',
-      apply: 'ውጤቶችን አሳይ',
-      clear: 'ሁሉንም አጽዳ',
-      sort: 'ደርድር',
+      all: 'Manneen Hunda',
+      filters: 'Calaltuuwwan',
+      verified: 'Kan mirkanaa’e',
+      furnished: 'Meeshaa guutuu kan qabu',
+      wifi: 'Waayifaayii',
+      reset: 'Calaltuuwwan deebisi',
+      price: 'Daangaa gatii',
+      priceMin: 'Gatii gadi aanaa',
+      priceMax: 'Gatii ol aanaa',
+      stayType: 'Gosa turtii',
+      amenities: 'Tajaajiloota',
+      apply: 'Bu’aawwan agarsiisi',
+      clear: 'Hunda haqi',
+      sort: 'Tartiibessi',
     },
+
+    /* Results chrome */
     results: {
-      count: '{count} ንብረቶች',
-      countOne: '1 ንብረት',
-      empty: 'ከማጣሪያዎችዎ ጋር የሚዛመድ ማረፊያ አልተገኘም',
-      emptyHint: 'አንድ ማጣሪያ ያስወግዱ ወይም የዋጋ ክልልዎን ያስፉ።',
-      reset: 'ሁሉንም ማጣሪያዎች ዳግም አስጀምር',
-      filtersApplied: '{count} ማጣሪያዎች ተተግብረዋል',
-      filtersAppliedOne: '1 ማጣሪያ ተተግብሯል',
-      clearAll: 'ሁሉንም አጥፋ',
+      count: 'Qabeenyaalee {count}',
+      countOne: 'Qabeenya 1',
+      empty: 'Turtiin calaltuuwwan keessan waliin walsimu hin jiru',
+      emptyHint: 'Calaltuu tokko haquu ykn daangaa gatii keessan bal’isuu yaalaa.',
+      reset: 'Calaltuuwwan hunda deebisi',
+      filtersApplied: 'Calaltuuwwan {count} hojiirra oolaniiru',
+      filtersAppliedOne: 'Calaltuun 1 hojiirra ooleera',
+      clearAll: 'Hunda haqi',
     },
+
+    /* Empty state on /stays */
     empty: {
-      title: 'ከማጣሪያዎ ጋር የሚመሳሰል ማረፊያ የለም',
-      subtitle: 'የፍለጋ ማጣሪያዎችን እንደገና ማስጀመር ወይም ሌላ ቦታ መምረጥ ይሞክሩ።',
-      cta: 'ማጣሪያዎችን እንደገና አስጀምር',
+      title: 'Qabeenyi calaltuu keessan waliin walsimu hin jiru',
+      subtitle: 'Calaltuuwwan barbaachaa deebisuu ykn bakka biraa filachuu yaalaa.',
+      cta: 'Calaltuuwwan deebisi',
     },
+
+    /* Neighborhoods (used by old code paths, kept for compatibility) */
     neighborhoods: {
-      bole: 'የቦሌ አፓርታማዎች',
-      kazanchis: 'የካዛንቺስ ስቱዲዮዎች',
-      hawassa: 'የሃዋሳ ሐይቅ ዳርቻ',
-      oldAirport: 'የአሮጌ አየር ማረፊያ መኖሪያዎች',
-      cmc: 'የCMC የቤተሰብ ኮንዶሚኒየሞች',
-      bishoftu: 'የቢሾፍቱ የሳምንት መጨረሻ ቪላዎች',
+      bole: 'Apaartamaa Boolee',
+      kazanchis: 'Istuudiyoo Kaazaanchiis',
+      hawassa: 'Qarqara Haroo Hawaasaa',
+      oldAirport: 'Manneen Jireenyaa Oold Eerpoort',
+      cmc: 'Koondominiyeemii Maatii CMC',
+      bishoftu: 'Viilaa Dhuma Torbanii Bishooftuu',
+    },
+
+    /* City rows — Airbnb-style "Popular stays in {city}" */
+    cityRow: {
+      titlePrefix: 'Turtiiwwan beekamoo {city} keessatti',
+      scrollPrev: 'Gara isa duraatti sochoosi',
+      scrollNext: 'Gara isa itti aanutti sochoosi',
+      viewAll: 'Hunda ilaali',
+      viewAllCount: 'Tarreeffamoota {count}',
     },
   },
 };

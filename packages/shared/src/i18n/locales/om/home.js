@@ -1,45 +1,90 @@
 /**
- * English Locale — Home Namespace (Nested Format)
- * Path: packages/shared/src/i18n/locales/en/home.js
- * Scope: hero, search bar labels, filter pills, landing copy.
+ * Oromo Locale — Home Namespace (Nested Format)
+ * Path: packages/shared/src/i18n/locales/om/home.js
+ *
+ * Scope: hero (SEO H1), search pill chrome, filter chrome, city row labels.
+ *
+ * Option labels for regions / property types / amenities / sort live in
+ * the admin config (`search.*` and `features.*_list`), not here. Option
+ * labels for regions / cities / zones / sub-cities / woredas live in the
+ * `locations` namespace.
  */
 export default {
   home: {
+    /* SEO-visible H1 (sr-only on the home page) + hero copy that may be
+     * reused by other surfaces (announcements, meta tags, etc.) */
     hero: {
-      title: 'Mana Itoophiyaa keessatti yeroo kamiifiyyuu argadhu',
-      subtitle: 'Kireeffannaa guyyaa mijataa yookaan jireenya liizii yeroo dheeraa rakkoo daldalaa malee.',
+      title: 'Mana jireenyaa Itoophiyaa keessatti yeroo kamiyyuu argadhu',
+      subtitle: 'Halkan tokkoo hanga waggaa tokkoo — mirkanaa\'e, kallattii, komishinii malee.',
     },
+
+    /* Search pill chrome — segment labels and placeholders */
     search: {
-      where: 'EESSA',
-      type: 'GOSA',
-      budget: 'BAAJATA OL\'AANAA (ETB)',
-      allRegions: 'Naannoowwan hunda barbaadi',
-      allTypes: 'Gosa qabeenyaa kamiyyuu',
-      button: 'Barbaadi',
+      where: 'EESSATTI',
+      when: 'YEROOMAA',
+      who: 'EENYU',
+      anywhere: 'Bakka kamiyyuu',
+      anyweek: 'Torban kamiyyuu',
+      anyduration: 'Yeroo kamiyyuu',
+      addguests: 'Keessummoota dabali',
+      whereto: 'Eessatti deemuu barbaadda?',
+      refine: 'Barbaacha sirreessi',
     },
+
+    /* Filter chrome */
     filter: {
-      all: 'Mana Hunda',
+      all: 'Mana jireenyaa hunda',
+      filters: 'Filtaroota',
       verified: 'Mirkanaa\'e',
-      furnished: 'Meeshaalee qaba',
+      furnished: 'Meeshaalee qabu',
       wifi: 'WiFi',
-      reset: 'Filannoo Irra Deebi\'i',
+      reset: 'Filtaroota irra deebi\'i',
+      price: 'Hangii gatii',
+      priceMin: 'Gatii gadi aanaa',
+      priceMax: 'Gatii ol aanaa',
+      stayType: 'Gosa turaa',
+      amenities: 'Tajaajiloota',
+      apply: 'Bu\'aa agarsiisi',
+      clear: 'Hunda haqi',
+      sort: 'Tartiiba',
     },
+
+    /* Results chrome */
     results: {
-      count: 'qabeenya {count}',
-      countOne: 'qabeenya 1',
+      count: 'Qabeenya {count}',
+      countOne: 'Qabeenya 1',
+      empty: 'Filtaroota keetiin wal simu hin jiru',
+      emptyHint: 'Filtara tokko haquudhaan ykn hangii gatii bal\'isuu dandeessa.',
+      reset: 'Filtaroota hunda irra deebi\'i',
+      filtersApplied: 'Filtaroota {count} hojiirra oolan',
+      filtersAppliedOne: 'Filtara 1 hojiirra oole',
+      clearAll: 'Hunda haqi',
     },
+
+    /* Empty state on /stays */
     empty: {
-      title: 'Qabeenyi filannoo kee waliin wal hin simu',
-      subtitle: 'Filannoo barbaachisaa irra deebi\'uu yookaan bakka biraa filachuu yaali.',
-      cta: 'Filannoo Irra Deebi\'i',
+      title: 'Filtaroota keetiin wal simu hin jiru',
+      subtitle: 'Filtaroota barbaacha irra deebi\'i ykn bakka bira filadhu.',
+      cta: 'Filtaroota irra deebi\'i',
     },
+
+    /* Neighborhoods (used by old code paths, kept for compatibility) */
     neighborhoods: {
-      bole: 'Apaartaamantii Boolee',
-      kazanchis: 'Istuudiyoo Kazaanchis',
-      hawassa: 'Hawassa Cinaa Haroo',
-      oldAirport: 'Mana Jireenya Buufata Xiyyaaraa Moofaa',
-      cmc: 'Kondoomiiniyoomii Maatii CMC',
-      bishoftu: 'Viilaa Sanbataa Bishooftuu',
+      bole: 'Apaartaamentoota Boolee',
+      kazanchis: 'Istudiyoo Kaazaanchis',
+      hawassa: 'Gamoo Hawaasaa',
+      oldAirport: 'Mana Jireenyaa Airooportii Dursee',
+      cmc: 'Kondoominiyeemii Maatii CMC',
+      bishoftu: 'Viilaa Dhuma Torbanii Bishooftuu',
+    },
+
+    /* City rows — Airbnb-style "Popular stays in {city}" */
+    cityRow: {
+      titlePrefix: 'Jireenya makaa {city} keessatti beekamaa',
+      scrollPrev: 'Gara duubaa iskrolii',
+      scrollNext: 'Gara fuula duraa iskrolii',
+      viewAll: 'Hunda ilaali',
+      viewAllCount: 'Galmeewwan {count}',
     },
   },
 };
