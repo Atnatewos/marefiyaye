@@ -21,6 +21,7 @@
 import common from './common.js';
 import home from './home.js';
 import listings from './listings.js';
+import locations from './locations.js';
 import booking from './booking.js';
 import bookings from './bookings.js';
 import auth from './auth.js';
@@ -33,6 +34,7 @@ export default {
   common,
   home,
   listings,
+  locations,
   booking,
   bookings,
   auth,

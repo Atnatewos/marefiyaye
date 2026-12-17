@@ -61,6 +61,7 @@ export const NAMESPACES = Object.freeze([
   'errors',
   'notifications',
   'validation',
+  'locations',
 ]);
 
 /* ── Static Loaders ──────────────────────────────────────────────────────── */

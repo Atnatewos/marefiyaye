@@ -4,28 +4,29 @@
  * Path: apps/api/src/models/listing.model.js
  *
  * Purpose:
- *   All SQL touching the `listings` table. Includes:
- *     - public browse with filters (mode / city / type / budget / verified /
- *       furnished / wifi), pagination, and sort
- *     - host-scoped reads (own listings only)
- *     - admin reads (all statuses)
- *     - create / update / moderation state changes
+ *   All SQL touching the `listings` table. Public browse supports:
+ *     - legacy: mode, city, type, budget, verified, furnished, wifi, sort
+ *     - extended: min_price, max_price, amenities[], stay_type
+ *     - canonical location codes: region, zone, city_code, subcity, woreda
+ *     - availability: check_in + check_out (dates) OR months (long-term)
+ *     - capacity: guests { adults, children, infants }
  *
  * Security:
  *   - Every filter is passed as a parameter ($1, $2, …). No string
  *     interpolation anywhere.
- *   - Public browse hardcodes `status = 'approved'` in the WHERE clause,
- *     so drafts / rejected / suspended never leak.
+ *   - Public browse hardcodes `status = 'approved'`.
+ *   - Sort keys are whitelisted in the controller, mapped here to fixed SQL.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
 import { query } from '../db/pool.js';
 
-/* ── Column projection shared across reads ───────────────────────────────── */
+/* ── Column projection ───────────────────────────────────────────────────── */
 
 const PUBLIC_LISTING_COLUMNS = `
   l.id, l.title_en, l.title_am, l.description_en, l.description_am,
   l.city, l.subcity, l.area, l.address, l.latitude, l.longitude,
+  l.region_code, l.zone_code, l.city_code, l.subcity_code, l.woreda_code,
   l.property_type, l.bedrooms, l.bathrooms, l.max_guests,
   l.amenities, l.is_furnished, l.short_rate, l.long_rate, l.currency,
   l.is_verified, l.images, l.created_at,
@@ -37,21 +38,30 @@ const FULL_LISTING_COLUMNS = `
   h.id AS host_id, h.display_name AS host_name, h.avatar_url AS host_avatar, h.user_id AS host_user_id
 `;
 
+/**
+ * Booking statuses that "hold" a date range — must exclude from availability.
+ * Cancelled/refunded/completed bookings release their dates back to the pool.
+ */
+const LIVE_BOOKING_STATUSES = ['pending_payment', 'payment_review', 'confirmed'];
+
 /* ── Public Browse ───────────────────────────────────────────────────────── */
 
 /**
  * Filters (all optional):
- *   - mode: 'short' | 'long' | 'all'
- *   - city: case-insensitive substring on city
- *   - type: exact property_type
- *   - budget: numeric — applies to short_rate (mode=short), long_rate
- *             (mode=long), or either (mode=all / undefined)
- *   - verified: boolean
- *   - furnished: boolean
- *   - wifi: boolean — matches amenities containing 'wifi'
- *   - sort: 'newest' | 'price_asc' | 'price_desc' | 'rating_desc'
- *
- * Always enforces status = 'approved'.
+ *   - mode:        'short' | 'long' | 'all'
+ *   - city:        legacy case-insensitive substring on city
+ *   - type:        exact property_type
+ *   - budget:      numeric — applies to short_rate (mode=short), long_rate
+ *                  (mode=long), or either (mode=all / undefined)
+ *   - min_price, max_price: numeric — mode-aware bounds
+ *   - amenities:   string[] — JSONB containment (AND match)
+ *   - stay_type:   'short_term' | 'long_term' | 'hybrid'
+ *   - region, zone, city_code, subcity, woreda: canonical location codes
+ *   - check_in, check_out: 'YYYY-MM-DD' — availability window (short-term)
+ *   - months:      number — long-term duration (for future availability filter)
+ *   - guests:      { adults, children, infants } — capacity filter
+ *   - verified, furnished, wifi: booleans
+ *   - sort:        'newest' | 'price_asc' | 'price_desc' | 'rating_desc'
  *
  * @param {object} filters
  * @param {number} limit
@@ -62,8 +72,9 @@ export async function browse(filters, limit, offset) {
   const conditions = [`l.status = 'approved'`];
   const params = [];
 
+  /* ── Legacy text-based filters ── */
   if (filters.city) {
-    params.push(`%${filters.city.toLowerCase()}%`);
+    params.push(`%${String(filters.city).toLowerCase()}%`);
     conditions.push(`LOWER(l.city) LIKE $${params.length}`);
   }
 
@@ -72,37 +83,170 @@ export async function browse(filters, limit, offset) {
     conditions.push(`l.property_type = $${params.length}`);
   }
 
-  if (filters.budget !== undefined && filters.budget !== null) {
-    params.push(filters.budget);
-    const budgetIdx = params.length;
-    if (filters.mode === 'short') {
-      conditions.push(`l.short_rate <= $${budgetIdx}`);
-    } else if (filters.mode === 'long') {
-      conditions.push(`l.long_rate <= $${budgetIdx}`);
-    } else {
-      conditions.push(`(l.short_rate <= $${budgetIdx} OR l.long_rate <= $${budgetIdx})`);
+  /* ── Canonical location code filters ──
+   * If a region code is set, match the listing's region_code OR any
+   * descendant city/subcity/woreda — a listing in "Bole, Addis Ababa" should
+   * match a search for "Addis Ababa" even if the region_code on the listing
+   * is empty (backfilled or set later). Prefix matching via LIKE is safe here
+   * because codes are structured as 'level:parent:leaf'. */
+  if (filters.region) {
+    params.push(filters.region);
+    conditions.push(`l.region_code = $${params.length}`);
+  }
+
+  if (filters.zone) {
+    params.push(filters.zone);
+    conditions.push(`l.zone_code = $${params.length}`);
+  }
+
+  if (filters.city_code) {
+    params.push(filters.city_code);
+    /* Match the city itself OR any listing whose subcity/woreda is a descendant.
+     * Codes are structured: subcity:<city>:<name> or woreda:<city>:<n>.
+     * So a listing with subcity_code = 'subcity:addis_ababa:bole' should match
+     * when the user searches for city_code = 'city:addis_ababa' — but that
+     * case requires the city's own prefix, which is 'city:addis_ababa'.
+     * We match by exact equality when the user picked a city, plus OR the
+     * parent-prefix forms below. */
+    conditions.push(
+      `(l.city_code = $${params.length}
+        OR l.subcity_code = $${params.length}
+        OR l.woreda_code = $${params.length})`
+    );
+  }
+
+  if (filters.subcity) {
+    params.push(filters.subcity);
+    conditions.push(`(l.subcity_code = $${params.length} OR l.woreda_code = $${params.length})`);
+  }
+
+  if (filters.woreda) {
+    params.push(filters.woreda);
+    conditions.push(`l.woreda_code = $${params.length}`);
+  }
+
+  /* ── Price filtering (mode-aware) ── */
+  const applyPriceBounds = (column) => {
+    if (filters.budget !== undefined && filters.budget !== null) {
+      params.push(filters.budget);
+      conditions.push(`l.${column} <= $${params.length}`);
+    }
+    if (filters.min_price !== undefined) {
+      params.push(filters.min_price);
+      conditions.push(`l.${column} >= $${params.length}`);
+    }
+    if (filters.max_price !== undefined) {
+      params.push(filters.max_price);
+      conditions.push(`l.${column} <= $${params.length}`);
+    }
+  };
+
+  if (filters.mode === 'short') {
+    applyPriceBounds('short_rate');
+  } else if (filters.mode === 'long') {
+    applyPriceBounds('long_rate');
+  } else if (
+    (filters.budget !== undefined && filters.budget !== null) ||
+    filters.min_price !== undefined ||
+    filters.max_price !== undefined
+  ) {
+    const shortClauses = [];
+    const longClauses = [];
+
+    if (filters.budget !== undefined && filters.budget !== null) {
+      params.push(filters.budget);
+      const i = params.length;
+      shortClauses.push(`l.short_rate <= $${i}`);
+      longClauses.push(`l.long_rate <= $${i}`);
+    }
+    if (filters.min_price !== undefined) {
+      params.push(filters.min_price);
+      const i = params.length;
+      shortClauses.push(`l.short_rate >= $${i}`);
+      longClauses.push(`l.long_rate >= $${i}`);
+    }
+    if (filters.max_price !== undefined) {
+      params.push(filters.max_price);
+      const i = params.length;
+      shortClauses.push(`l.short_rate <= $${i}`);
+      longClauses.push(`l.long_rate <= $${i}`);
+    }
+
+    if (shortClauses.length > 0 || longClauses.length > 0) {
+      const s = shortClauses.length ? `(${shortClauses.join(' AND ')})` : 'FALSE';
+      const lng = longClauses.length ? `(${longClauses.join(' AND ')})` : 'FALSE';
+      conditions.push(`(${s} OR ${lng})`);
     }
   }
 
+  /* ── Stay type ── */
+  if (filters.stay_type) {
+    params.push(filters.stay_type);
+    conditions.push(`l.stay_type = $${params.length}`);
+  }
+
+  /* ── Boolean quick filters ── */
   if (filters.verified === true) {
     conditions.push(`l.is_verified = TRUE`);
   }
-
   if (filters.furnished === true) {
     conditions.push(`l.is_furnished = TRUE`);
   }
-
   if (filters.wifi === true) {
     conditions.push(`l.amenities @> '["wifi"]'::jsonb`);
   }
 
-  /* Sort — fixed, no user input can break SQL */
+  /* ── Amenities (AND match) ── */
+  if (Array.isArray(filters.amenities) && filters.amenities.length > 0) {
+    params.push(JSON.stringify(filters.amenities));
+    conditions.push(`l.amenities @> $${params.length}::jsonb`);
+  }
+
+  /* ── Availability — exclude listings with a conflicting booking ──
+   * For short-term: check_in + check_out are date strings.
+   * For long-term (months): the same range logic still applies — any
+   * overlapping live booking excludes the listing.
+   *
+   * Uses Postgres ::date casts so the caller can pass ISO date strings.
+   * The booking's check_out may be NULL for open-ended long-term bookings —
+   * COALESCE treats those as extending 30 days past check_in (safe default).
+   */
+  if (filters.check_in && filters.check_out) {
+    params.push(filters.check_in, filters.check_out);
+    const ci = params.length - 1;
+    const co = params.length;
+    conditions.push(
+      `NOT EXISTS (
+        SELECT 1 FROM bookings b
+        WHERE b.listing_id = l.id
+          AND b.status = ANY($${params.length + 1}::text[])
+          AND b.check_in < $${co}::date
+          AND COALESCE(b.check_out, b.check_in + INTERVAL '30 days') > $${ci}::date
+      )`
+    );
+    /* Params array push for the status array — goes last to keep numbering */
+    params.push(LIVE_BOOKING_STATUSES);
+  }
+
+  /* ── Capacity — max_guests must accommodate adults + children ── */
+  if (filters.guests) {
+    const adults = Number(filters.guests.adults) || 0;
+    const children = Number(filters.guests.children) || 0;
+    const totalGuests = adults + children;
+    if (totalGuests > 0) {
+      params.push(totalGuests);
+      conditions.push(`l.max_guests >= $${params.length}`);
+    }
+  }
+
+  /* ── Sort ── */
   let orderBy = `l.created_at DESC`;
   if (filters.sort === 'price_asc') {
     orderBy = filters.mode === 'long' ? `l.long_rate ASC` : `l.short_rate ASC`;
   } else if (filters.sort === 'price_desc') {
     orderBy = filters.mode === 'long' ? `l.long_rate DESC` : `l.short_rate DESC`;
   } else if (filters.sort === 'rating_desc') {
+    /* rating_avg not yet a column — fall back to newest */
     orderBy = `l.created_at DESC`;
   }
 
@@ -127,12 +271,8 @@ export async function browse(filters, limit, offset) {
   return { rows: rowsResult.rows, total: countResult.rows[0].total };
 }
 
-/**
- * Fetches an approved listing by id for public viewing.
- *
- * @param {string} id
- * @returns {Promise<object|null>}
- */
+/* ── By ID ───────────────────────────────────────────────────────────────── */
+
 export async function findPublicById(id) {
   const result = await query(
     `SELECT ${PUBLIC_LISTING_COLUMNS}
@@ -145,15 +285,6 @@ export async function findPublicById(id) {
   return result.rows[0] || null;
 }
 
-/* ── Host-scoped ─────────────────────────────────────────────────────────── */
-
-/**
- * Fetches a listing by id, regardless of status — used by host edit flows
- * where the host owns the listing.
- *
- * @param {string} id
- * @returns {Promise<object|null>}
- */
 export async function findById(id) {
   const result = await query(
     `SELECT ${FULL_LISTING_COLUMNS}
@@ -166,14 +297,8 @@ export async function findById(id) {
   return result.rows[0] || null;
 }
 
-/**
- * Lists a host's own listings with pagination.
- *
- * @param {string} hostId
- * @param {number} limit
- * @param {number} offset
- * @returns {Promise<{ rows: object[], total: number }>}
- */
+/* ── Host-scoped ─────────────────────────────────────────────────────────── */
+
 export async function listByHost(hostId, limit, offset) {
   const countResult = await query(
     `SELECT COUNT(*)::int AS total FROM listings WHERE host_id = $1`,
@@ -195,14 +320,6 @@ export async function listByHost(hostId, limit, offset) {
 
 /* ── Admin ───────────────────────────────────────────────────────────────── */
 
-/**
- * Admin list — all statuses, with optional filters.
- *
- * @param {object} filters  — { status?, host_id? }
- * @param {number} limit
- * @param {number} offset
- * @returns {Promise<{ rows: object[], total: number }>}
- */
 export async function listAdmin(filters, limit, offset) {
   const conditions = [];
   const params = [];
@@ -239,26 +356,20 @@ export async function listAdmin(filters, limit, offset) {
 
 /* ── Writes ──────────────────────────────────────────────────────────────── */
 
-/**
- * Inserts a new listing. Status is set explicitly by the service
- * (draft for host saves, pending_approval for submits).
- *
- * @param {object} data
- * @returns {Promise<object>}
- */
 export async function create(data) {
   const result = await query(
     `INSERT INTO listings (
        host_id,
        title_en, title_am, description_en, description_am,
        city, subcity, area, address, latitude, longitude,
+       region_code, zone_code, city_code, subcity_code, woreda_code,
        property_type, bedrooms, bathrooms, max_guests,
        amenities, is_furnished,
        short_rate, long_rate, currency,
        commission_override, status, images
      ) VALUES (
-       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
-       $16::jsonb, $17, $18, $19, $20, $21, $22, $23::jsonb
+       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+       $17, $18, $19, $20, $21::jsonb, $22, $23, $24, $25, $26, $27, $28::jsonb
      )
      RETURNING *`,
     [
@@ -273,6 +384,11 @@ export async function create(data) {
       data.address || null,
       data.latitude || null,
       data.longitude || null,
+      data.region_code || null,
+      data.zone_code || null,
+      data.city_code || null,
+      data.subcity_code || null,
+      data.woreda_code || null,
       data.property_type,
       data.bedrooms,
       data.bathrooms,
@@ -290,18 +406,11 @@ export async function create(data) {
   return result.rows[0];
 }
 
-/**
- * Updates mutable fields on a listing. Only keys present in `patch` are
- * written. Service layer is responsible for which fields are allowed.
- *
- * @param {string} id
- * @param {object} patch
- * @returns {Promise<object|null>}
- */
 export async function update(id, patch) {
   const columns = [
     'title_en', 'title_am', 'description_en', 'description_am',
     'city', 'subcity', 'area', 'address', 'latitude', 'longitude',
+    'region_code', 'zone_code', 'city_code', 'subcity_code', 'woreda_code',
     'property_type', 'bedrooms', 'bathrooms', 'max_guests',
     'is_furnished', 'short_rate', 'long_rate',
     'commission_override', 'images',
@@ -337,15 +446,6 @@ export async function update(id, patch) {
   return result.rows[0] || null;
 }
 
-/**
- * Sets the moderation status. Called only by admin approval flows.
- *
- * @param {object} params
- * @param {string} params.id
- * @param {'approved'|'rejected'|'suspended'|'pending_approval'} params.status
- * @param {string|null} params.reason
- * @returns {Promise<object|null>}
- */
 export async function setStatus({ id, status, reason }) {
   const result = await query(
     `UPDATE listings
@@ -360,17 +460,6 @@ export async function setStatus({ id, status, reason }) {
   return result.rows[0] || null;
 }
 
-/* ── Approval history ────────────────────────────────────────────────────── */
-
-/**
- * Appends an entry to the listing approval history.
- *
- * @param {object} entry
- * @param {string} entry.listing_id
- * @param {string} entry.admin_id
- * @param {'approve'|'reject'|'suspend'|'reactivate'} entry.action
- * @param {string|null} [entry.reason]
- */
 export async function recordApproval({ listing_id, admin_id, action, reason = null }) {
   await query(
     `INSERT INTO listing_approval_history (listing_id, admin_id, action, reason)

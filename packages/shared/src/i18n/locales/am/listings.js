@@ -1,7 +1,12 @@
 /**
  * Amharic Locale — Listings Namespace (Nested Format)
  * Path: packages/shared/src/i18n/locales/am/listings.js
- * Scope: property cards, detail page, amenities, house rules.
+ *
+ * Scope: property cards, detail page, amenities, house rules, and the
+ * search cascade + when panel chrome.
+ *
+ * Mirrors the key structure of `en/listings.js` — every key present so
+ * runtime lookups never fall back to the raw key string.
  */
 export default {
   listings: {
@@ -63,5 +68,28 @@ export default {
       paymentNote: 'በCBE፣ Telebirr ወይም CBE Birr አማካኝነት በቀጥታ ክፍያ ይፈጽሙ (የክፍያ ማረጋገጫ ደረሰኝ ያስፈልጋል)።',
       totalAmount: 'ጠቅላላ ዋጋ',
     },
+  },
+
+  /* ── Location cascade chrome ── */
+  searchCascade: {
+    search: 'ፈልግ',
+    searchRegions: 'ክልሎችን ይፈልጉ…',
+    searchZones: 'ዞኖችን ይፈልጉ…',
+    searchCities: 'ከተሞችን ይፈልጉ…',
+    searchSubcities: 'ንዑስ ከተሞችን ይፈልጉ…',
+    searchWoredas: 'ወረዳዎችን ይፈልጉ…',
+    anyAt: 'በ{level} ውስጥ ማንኛውም',
+    noResults: 'ምንም አልተገኘም',
+    suggestedDestinations: 'የተጠቆሙ መድረሻዎች',
+    nearby: 'በአቅራቢያ',
+    nearbySubtitle: 'በዙሪያዎ ያለውን ያግኙ',
+    regionSubtitle: 'ክልሉን ያስሱ',
+    searchAnywhereFor: 'በ"{query}" የሚገኙ ማንኛውንም ስፍራ ይፈልጉ',
+    searchAnywhereSubtitle: 'በዚህ ቁልፍ ቃል የሚገኙ ዝርዝሮችን ያግኙ',
+  },
+
+  /* ── When panel chrome ── */
+  searchWhen: {
+    duration: 'የቆይታ ጊዜ',
   },
 };

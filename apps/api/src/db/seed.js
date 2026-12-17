@@ -7,7 +7,8 @@
 //  *   Idempotent bootstrap of everything the platform needs to run:
 //  *     1. Ensures the first super_admin exists (credentials from env)
 //  *     2. Seeds every setting from `@marefiyaye/shared/config` — never
-//  *        overwrites existing values, only inserts missing keys
+//  *        overwrites existing values, only inserts missing keys. Identity
+//  *        defaults flow from schema/platform.js via the general schema.
 //  *     3. Seeds demo bank accounts in development only
 //  *     4. Seeds a default broadcast message in development only
 //  *
@@ -20,6 +21,7 @@
 //  * ─────────────────────────────────────────────────────────────────────────────
 //  */
 
+// import { platformConfig } from '@marefiyaye/shared/platform';
 // import config from '../config/env.js';
 // import { pool, withTransaction, closePool } from './pool.js';
 // import { logger } from '../utils/logger.js';
@@ -28,6 +30,8 @@
 //   buildDefaultSettingRows,
 //   DEFAULT_SETTINGS,
 // } from '@marefiyaye/shared/config';
+
+// const { identity } = platformConfig;
 
 // /* ── Admin Bootstrap ─────────────────────────────────────────────────────── */
 
@@ -130,7 +134,8 @@
 
 // /**
 //  * Seeds three demo bank accounts in development so the payment modal has
-//  * content immediately. Never seeds in production.
+//  * content immediately. Never seeds in production. Account holder names
+//  * derive from the platform identity.
 //  */
 // async function seedDemoBankAccounts() {
 //   if (!config.app.isDev) {
@@ -148,7 +153,7 @@
 //     {
 //       name: 'Commercial Bank of Ethiopia',
 //       provider: 'cbe',
-//       account_name: 'MAREFIYAYE PLC',
+//       account_name: `${identity.name} PLC`,
 //       account_number: '1000482938412',
 //       instructions: 'Transfer the exact total and upload the receipt screenshot.',
 //       is_active: true,
@@ -157,7 +162,7 @@
 //     {
 //       name: 'Telebirr',
 //       provider: 'telebirr',
-//       account_name: 'MAREFIYAYE',
+//       account_name: identity.name,
 //       account_number: '+251911234567',
 //       instructions: 'Send to this Telebirr number and keep the confirmation SMS.',
 //       is_active: true,
@@ -166,7 +171,7 @@
 //     {
 //       name: 'CBE Birr',
 //       provider: 'cbe_birr',
-//       account_name: 'MAREFIYAYE',
+//       account_name: identity.name,
 //       account_number: '+251922888999',
 //       instructions: 'Use the CBE Birr app and screenshot the transaction detail.',
 //       is_active: true,
@@ -197,7 +202,8 @@
 
 // /**
 //  * Seeds one welcome broadcast in development so the sticky-note UI has
-//  * something to render out of the box.
+//  * something to render out of the box. Titles derive from the platform
+//  * identity in both languages.
 //  */
 // async function seedDemoBroadcast() {
 //   if (!config.app.isDev) {
@@ -215,8 +221,8 @@
 //     `INSERT INTO broadcast_messages (title_en, title_am, body_en, body_am, audience, severity, is_active)
 //      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 //     [
-//       'Welcome to MAREFIYAYE',
-//       'ወደ ማረፊያዬ እንኳን ደህና መጡ',
+//       `Welcome to ${identity.name}`,
+//       `ወደ ${identity.nameAm} እንኳን ደህና መጡ`,
 //       'Find verified homes for daily stays or monthly leases across Ethiopia.',
 //       'በኢትዮጵያ ውስጥ ለዕለት ቆይታ ወይም ለወርሃዊ ኪራይ የተረጋገጡ ቤቶችን ያግኙ።',
 //       'all',
@@ -289,38 +295,7 @@
 //     await closePool();
 //     process.exit(1);
 //   });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+  
 
 
 
@@ -351,13 +326,25 @@
  *   Idempotent bootstrap of everything the platform needs to run:
  *     1. Ensures the first super_admin exists (credentials from env)
  *     2. Seeds every setting from `@marefiyaye/shared/config` — never
- *        overwrites existing values, only inserts missing keys. Identity
- *        defaults flow from schema/platform.js via the general schema.
+ *        overwrites existing values, only inserts missing keys.
  *     3. Seeds demo bank accounts in development only
  *     4. Seeds a default broadcast message in development only
  *
  *   Re-running is safe — existing rows are preserved unless a value is
  *   missing.
+ *
+ * Error reporting:
+ *   `Error` objects don't serialize their own properties through the JSON
+ *   logger, so we destructure the fields we care about explicitly. Without
+ *   this, a failed seed logs as `{}` and the operator is left in the dark.
+ *   Every failure now surfaces: message, Postgres error code, constraint
+ *   name, offending table, and a stack snippet.
+ *
+ * Per-setting resilience:
+ *   The settings insert loop wraps each row in its own try/catch. A single
+ *   bad value no longer aborts the whole seed — the bad key is reported and
+ *   the rest of the rows proceed. This makes the seed fully idempotent even
+ *   after a partial failure.
  *
  * Usage:
  *   npm run seed               # dev / prod (idempotent)
@@ -376,6 +363,34 @@ import {
 } from '@marefiyaye/shared/config';
 
 const { identity } = platformConfig;
+
+/* ── Error serialization helper ───────────────────────────────────────────── */
+
+/**
+ * Serializes an error for the structured logger. Error objects don't
+ * enumerate their own properties, so `{ error: err }` logs as `{}`.
+ * This helper extracts every field that's actually useful for debugging.
+ *
+ * @param {unknown} err
+ * @returns {object}
+ */
+function serializeError(err) {
+  if (!err) return { message: 'unknown error' };
+  if (typeof err === 'string') return { message: err };
+
+  return {
+    name: err.name,
+    message: err.message,
+    code: err.code,               // Postgres: '23505', '23503', '22P02', etc.
+    detail: err.detail,           // Postgres: extra context (e.g. offending key)
+    constraint: err.constraint,   // Postgres: name of the violated constraint
+    table: err.table,             // Postgres: offending table
+    column: err.column,           // Postgres: offending column
+    where: err.where,             // Postgres: WHERE clause (if present)
+    hint: err.hint,               // Postgres: suggestion
+    stack: err.stack ? err.stack.split('\n').slice(0, 8).join('\n') : undefined,
+  };
+}
 
 /* ── Admin Bootstrap ─────────────────────────────────────────────────────── */
 
@@ -423,22 +438,35 @@ async function seedAdminUser() {
  * Inserts every setting that doesn't yet exist. Existing values are left
  * untouched — the admin's customizations always win.
  *
- * @returns {Promise<{ inserted: number, skipped: number }>}
+ * Resilience:
+ *   Each row's insert is wrapped in its own try/catch. If a single setting
+ *   fails (e.g. a value-shape mismatch with the DB column), the failure is
+ *   logged with the exact key name + Postgres detail, and the loop
+ *   continues. The function returns `{ inserted, skipped, failed }` so the
+ *   caller can report accurately.
+ *
+ * @returns {Promise<{ inserted: number, skipped: number, failed: Array<{ key: string, error: object }> }>}
  */
 async function seedSettings() {
   const rows = buildDefaultSettingRows();
 
   if (rows.length === 0) {
     logger.warn('[seed] no settings declared in shared schema');
-    return { inserted: 0, skipped: 0 };
+    return { inserted: 0, skipped: 0, failed: [] };
   }
 
-  const result = await withTransaction(async (tx) => {
-    let inserted = 0;
-    let skipped = 0;
+  /* Each setting is inserted in its own transaction — one bad value can't
+   * abort the rest of the loop. This makes the seed fully idempotent even
+   * after a partial failure: re-running will skip the successful rows and
+   * retry the failed one. */
+  let inserted = 0;
+  let skipped = 0;
+  const failed = [];
 
-    for (const row of rows) {
-      const existing = await tx.query(
+  for (const row of rows) {
+    try {
+      /* First — does this key already exist? */
+      const existing = await pool.query(
         'SELECT 1 FROM settings WHERE key = $1 LIMIT 1',
         [row.key]
       );
@@ -448,30 +476,48 @@ async function seedSettings() {
         continue;
       }
 
-      await tx.query(
-        `INSERT INTO settings (key, value, type, category, label_en, label_am, description, is_public)
-         VALUES ($1, $2::jsonb, $3, $4, $5, $6, $7, $8)`,
-        [
-          row.key,
-          JSON.stringify(row.value),
-          row.type,
-          row.category,
-          row.label_en,
-          row.label_am,
-          row.description,
-          row.is_public,
-        ]
-      );
-      inserted += 1;
-    }
+      /* Insert with parameterized values. `value` is cast to jsonb because
+       * the column is JSONB — the JSON.stringify wraps the JS value into a
+       * JSON text payload that Postgres parses. */
+      await withTransaction(async (tx) => {
+        await tx.query(
+          `INSERT INTO settings (key, value, type, category, label_en, label_am, description, is_public)
+           VALUES ($1, $2::jsonb, $3, $4, $5, $6, $7, $8)`,
+          [
+            row.key,
+            JSON.stringify(row.value),
+            row.type,
+            row.category,
+            row.label_en,
+            row.label_am,
+            row.description,
+            row.is_public,
+          ]
+        );
+      });
 
-    return { inserted, skipped };
-  });
+      inserted += 1;
+    } catch (err) {
+      /* Surface the exact key + Postgres detail. A partial seed is far better
+       * than a silent abort — the operator gets told which key failed and
+       * the rest still proceed. */
+      logger.error(`[seed] failed to insert setting "${row.key}"`, serializeError(err));
+      failed.push({
+        key: row.key,
+        error: serializeError(err),
+      });
+    }
+  }
 
   logger.info(
-    `[seed] settings — inserted: ${result.inserted}, skipped: ${result.skipped}`
+    `[seed] settings — inserted: ${inserted}, skipped: ${skipped}, failed: ${failed.length}`
   );
-  return result;
+
+  if (failed.length > 0) {
+    logger.warn('[seed] failed setting keys:', failed.map((f) => f.key));
+  }
+
+  return { inserted, skipped, failed };
 }
 
 /* ── Dev-Only Demo Bank Accounts ─────────────────────────────────────────── */
@@ -582,13 +628,18 @@ async function seedDemoBroadcast() {
 
 /**
  * Prints a small summary so the operator can verify the seed worked
- * without opening the DB.
+ * without opening the DB. Includes a count of `search.*` settings — if that
+ * count is less than expected, one of the search config rows failed silently
+ * in the loop above.
  */
 async function printSummary() {
   const usersResult = await pool.query(
     `SELECT role, COUNT(*)::int AS count FROM users GROUP BY role ORDER BY role`
   );
   const settingsResult = await pool.query('SELECT COUNT(*)::int AS count FROM settings');
+  const searchSettingsResult = await pool.query(
+    `SELECT COUNT(*)::int AS count FROM settings WHERE category = 'search'`
+  );
   const bankResult = await pool.query('SELECT COUNT(*)::int AS count FROM bank_accounts');
   const broadcastResult = await pool.query(
     'SELECT COUNT(*)::int AS count FROM broadcast_messages'
@@ -597,6 +648,7 @@ async function printSummary() {
   logger.info('[seed] summary', {
     users: usersResult.rows,
     settings: settingsResult.rows[0].count,
+    searchSettings: searchSettingsResult.rows[0].count,
     bankAccounts: bankResult.rows[0].count,
     broadcasts: broadcastResult.rows[0].count,
   });
@@ -619,12 +671,21 @@ async function run() {
   }
 
   await seedAdminUser();
-  await seedSettings();
+  const settingsResult = await seedSettings();
   await seedDemoBankAccounts();
   await seedDemoBroadcast();
   await printSummary();
 
-  logger.info('[seed] complete');
+  if (settingsResult.failed.length > 0) {
+    logger.warn(
+      `[seed] completed with ${settingsResult.failed.length} setting(s) failing — see logs above for details`
+    );
+    /* Fail the process with a non-zero exit so CI/automation sees the partial
+     * failure. Local dev can ignore it — the failed keys are logged. */
+    process.exitCode = 1;
+  } else {
+    logger.info('[seed] complete');
+  }
 }
 
 /* ── Entrypoint ──────────────────────────────────────────────────────────── */
@@ -632,10 +693,12 @@ async function run() {
 run()
   .then(async () => {
     await closePool();
-    process.exit(0);
+    process.exit(process.exitCode || 0);
   })
   .catch(async (err) => {
-    logger.error('[seed] aborted', { error: err });
+    /* Destructure the error — plain `{ error: err }` logs `{}` because Error
+     * objects don't serialize their own enumerable properties. */
+    logger.error('[seed] aborted', serializeError(err));
     await closePool();
     process.exit(1);
   });

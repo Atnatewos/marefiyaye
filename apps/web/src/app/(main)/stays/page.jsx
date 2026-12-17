@@ -1,29 +1,31 @@
 // /**
 //  * ─────────────────────────────────────────────────────────────────────────────
 //  * MAREFIYAYE WEB — /stays Page (Server)
-//  * Path: apps/web/src/app/stays/page.jsx
+//  * Path: apps/web/src/app/(main)/stays/page.jsx
 //  *
 //  * Purpose:
 //  *   Reads URL filters, calls the API, renders StaysClient with data + meta.
-//  *   Filters supported:
+//  *
+//  *   Supported query params:
 //  *     ?mode=all|short|long
 //  *     ?location=city name
 //  *     ?type=Property type
 //  *     ?budget=number
+//  *     ?min_price=number
+//  *     ?max_price=number
+//  *     ?amenities=wifi,parking
+//  *     ?stay_type=short_term|long_term|hybrid
 //  *     ?verified=true
 //  *     ?furnished=true
 //  *     ?wifi=true
+//  *     ?sort=newest|price_asc|price_desc|rating_desc
 //  *     ?page=number
-//  *
-//  *   Favorites state: sourced from FavoritesProvider (mounted in root layout),
-//  *   so no per-page favorites fetching is needed here. PropertyCard reads
-//  *   `isFavorite(id)` from the context and renders the heart accordingly.
-//  *   Metadata brand suffix derives from the shared platform config.
+//  *     ?limit=number
 //  * ─────────────────────────────────────────────────────────────────────────────
 //  */
 
 // import StaysClient from './_StaysClient.jsx';
-// import { env } from '../../lib/env.js';
+// import { env } from '@/lib/env.js';
 // import { platformConfig } from '@marefiyaye/shared/platform';
 
 // /* ── Fetch listings ──────────────────────────────────────────────────────── */
@@ -71,32 +73,38 @@
 
 // /* ── Page ───────────────────────────────────────────────────────────────── */
 
+// const PASSTHROUGH_KEYS = [
+//   'mode',
+//   'location',
+//   'type',
+//   'budget',
+//   'min_price',
+//   'max_price',
+//   'amenities',
+//   'stay_type',
+//   'verified',
+//   'furnished',
+//   'wifi',
+//   'sort',
+//   'page',
+//   'limit',
+// ];
+
 // export default async function StaysPage({ searchParams }) {
 //   const params = await searchParams;
 
 //   /* Normalize incoming params to a URLSearchParams-compatible set. */
 //   const cleanParams = new URLSearchParams();
-//   if (params.mode) cleanParams.set('mode', params.mode);
-//   if (params.location) cleanParams.set('location', params.location);
-//   if (params.type) cleanParams.set('type', params.type);
-//   if (params.budget) cleanParams.set('budget', params.budget);
-//   if (params.verified) cleanParams.set('verified', params.verified);
-//   if (params.furnished) cleanParams.set('furnished', params.furnished);
-//   if (params.wifi) cleanParams.set('wifi', params.wifi);
-//   if (params.page) cleanParams.set('page', params.page);
+//   for (const key of PASSTHROUGH_KEYS) {
+//     if (params[key] !== undefined && params[key] !== '') {
+//       cleanParams.set(key, String(params[key]));
+//     }
+//   }
 
 //   const { listings, meta } = await fetchListings(cleanParams);
 
 //   return <StaysClient listings={listings} meta={meta} searchSummary={params} />;
 // }
-
-
-
-
-
-
-
-
 
 
 
@@ -126,24 +134,12 @@
  *
  * Purpose:
  *   Reads URL filters, calls the API, renders StaysClient with data + meta.
- *   Filters supported:
- *     ?mode=all|short|long
- *     ?location=city name
- *     ?type=Property type
- *     ?budget=number
- *     ?verified=true
- *     ?furnished=true
- *     ?wifi=true
- *     ?page=number
  *
- *   Lives inside the (main) route group so it inherits the global chrome
- *   (Header, Footer, BroadcastRenderer) defined in (main)/layout.jsx.
- *
- *   URL: /stays (route groups in parentheses do not affect the URL).
- *
- *   Favorites state: sourced from FavoritesProvider (mounted in root layout),
- *   so no per-page favorites fetching is needed here. PropertyCard reads
- *   `isFavorite(id)` from the context and renders the heart accordingly.
+ *   Forwarded params (all optional):
+ *     region, zone, city_code, subcity, woreda
+ *     check_in, check_out, months, guests
+ *     mode, amenities, verified, furnished, wifi
+ *     min_price, max_price, stay_type, sort, page, limit
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -153,12 +149,6 @@ import { platformConfig } from '@marefiyaye/shared/platform';
 
 /* ── Fetch listings ──────────────────────────────────────────────────────── */
 
-/**
- * Fetches listings for the current filter set.
- *
- * @param {URLSearchParams} searchParams
- * @returns {Promise<{ listings: object[], meta: object }>}
- */
 async function fetchListings(searchParams) {
   const qs = searchParams.toString();
   const url = `${env.apiBaseUrl}/listings${qs ? `?${qs}` : ''}`;
@@ -196,19 +186,30 @@ export async function generateMetadata({ searchParams }) {
 
 /* ── Page ───────────────────────────────────────────────────────────────── */
 
+/**
+ * The list of query params forwarded to the API.
+ * Note: `check_in` / `check_out` / `months` / `guests` are forwarded for URL
+ * fidelity — the API does not yet filter availability by dates. This is
+ * planned for a future round.
+ */
+const FORWARDED_PARAMS = [
+  'region', 'zone', 'city_code', 'subcity', 'woreda',
+  'check_in', 'check_out', 'months', 'guests',
+  'mode', 'amenities', 'verified', 'furnished', 'wifi',
+  'min_price', 'max_price', 'stay_type', 'sort',
+  'page', 'limit',
+  'location', 'type', 'budget', // legacy text params
+];
+
 export default async function StaysPage({ searchParams }) {
   const params = await searchParams;
 
-  /* Normalize incoming params to a URLSearchParams-compatible set. */
   const cleanParams = new URLSearchParams();
-  if (params.mode) cleanParams.set('mode', params.mode);
-  if (params.location) cleanParams.set('location', params.location);
-  if (params.type) cleanParams.set('type', params.type);
-  if (params.budget) cleanParams.set('budget', params.budget);
-  if (params.verified) cleanParams.set('verified', params.verified);
-  if (params.furnished) cleanParams.set('furnished', params.furnished);
-  if (params.wifi) cleanParams.set('wifi', params.wifi);
-  if (params.page) cleanParams.set('page', params.page);
+  for (const key of FORWARDED_PARAMS) {
+    if (params[key] !== undefined && params[key] !== '') {
+      cleanParams.set(key, String(params[key]));
+    }
+  }
 
   const { listings, meta } = await fetchListings(cleanParams);
 

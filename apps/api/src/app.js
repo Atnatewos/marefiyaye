@@ -5,23 +5,11 @@
 //  *
 //  * Purpose:
 //  *   Assembles the Express app with security middleware, request parsing,
-//  *   health check, versioned route mounting, and error handling. This file
-//  *   is IMPORTED by both `server.js` (local dev) and `index.js` (Vercel
-//  *   serverless handler) — identical behavior in both environments.
+//  *   health check, versioned route mounting, and error handling.
 //  *
-//  *   Service identity labels derive from the shared platform config — the
-//  *   platform-wide single source of truth.
-//  *
-//  * Middleware order matters:
-//  *   1. Security headers           (helmet)
-//  *   2. CORS
-//  *   3. Rate limiting
-//  *   4. Body parsers
-//  *   5. Request logging            (morgan, dev only)
-//  *   6. Health check               (bypasses /api prefix)
-//  *   7. API routes                 (/api/v1/*)
-//  *   8. 404 handler
-//  *   9. Error handler              (must be last)
+//  * CORS:
+//  *   Uses `config.api.webOrigin` (from WEB_ORIGIN env var) to allow the
+//  *   frontend to make cross-origin requests with credentials (cookies).
 //  * ─────────────────────────────────────────────────────────────────────────────
 //  */
 
@@ -65,6 +53,13 @@
 
 // /* ── 2. CORS ─────────────────────────────────────────────────────────────── */
 
+// /**
+//  * Strict CORS configuration.
+//  * 
+//  * In development, `WEB_ORIGIN` is http://localhost:3000.
+//  * In production, `WEB_ORIGIN` is https://marefiyaye.vercel.app.
+//  * Both are allowed explicitly. Credentials (cookies) are enabled.
+//  */
 // app.use(
 //   cors({
 //     origin: [config.api.webOrigin, config.api.origin],
@@ -172,11 +167,6 @@
 
 
 
-
-
-
-
-
 /**
  * ─────────────────────────────────────────────────────────────────────────────
  * MAREFIYAYE API — Express Application Assembly
@@ -185,6 +175,17 @@
  * Purpose:
  *   Assembles the Express app with security middleware, request parsing,
  *   health check, versioned route mounting, and error handling.
+ *
+ * Rate limiting:
+ *   In production, the global API limiter enforces `config.rateLimit.max`
+ *   per `config.rateLimit.windowMs` (default 100 req / 15 min). This is
+ *   the right posture for a public API.
+ *
+ *   In development, the limiter is relaxed to a very high ceiling so that
+ *   iterative testing (curl loops, HMR re-fetches, seed scripts) doesn't
+ *   trip on artificial limits. The limit is still enforced — it's just
+ *   deliberately generous. Set `NODE_ENV=production` to restore strict
+ *   behavior locally if you want to test the limiter itself.
  *
  * CORS:
  *   Uses `config.api.webOrigin` (from WEB_ORIGIN env var) to allow the
@@ -234,7 +235,7 @@ app.use(
 
 /**
  * Strict CORS configuration.
- * 
+ *
  * In development, `WEB_ORIGIN` is http://localhost:3000.
  * In production, `WEB_ORIGIN` is https://marefiyaye.vercel.app.
  * Both are allowed explicitly. Credentials (cookies) are enabled.
@@ -250,15 +251,33 @@ app.use(
 
 /* ── 3. Rate limiting ────────────────────────────────────────────────────── */
 
+/**
+ * Effective max requests per window.
+ *   - Production: strict — respects `config.rateLimit.max` (default 100).
+ *   - Development: relaxed — 10,000 req / window so iterative testing
+ *     (curl loops, dev server re-fetches) doesn't get blocked. Set
+ *     `NODE_ENV=production` locally if you want to test the limiter.
+ */
+const effectiveRateLimitMax = config.app.isProd
+  ? config.rateLimit.max
+  : 10_000;
+
 const limiter = rateLimit({
   windowMs: config.rateLimit.windowMs,
-  max: config.rateLimit.max,
+  max: effectiveRateLimitMax,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     success: false,
     error: { code: 'rate_limited', message: 'errors.rateLimited' },
   },
+});
+
+/* Log the effective limit once at boot so it's obvious what's active. */
+logger.info('[api] rate limiter active', {
+  windowMs: config.rateLimit.windowMs,
+  max: effectiveRateLimitMax,
+  mode: config.app.isProd ? 'production' : 'development (relaxed)',
 });
 
 app.use('/api', limiter);

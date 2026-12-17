@@ -1,7 +1,11 @@
 /**
- * English Locale — Listings Namespace (Nested Format)
- * Path: packages/shared/src/i18n/locales/en/listings.js
- * Scope: property cards, detail page, amenities, house rules.
+ * Oromo Locale — Listings Namespace (Nested Format)
+ * Path: packages/shared/src/i18n/locales/om/listings.js
+ *
+ * Scope: property cards, detail page, amenities, house rules, and the
+ * search cascade + when panel chrome.
+ *
+ * Mirrors `en/listings.js` — same namespaces, same key structure.
  */
 export default {
   listings: {
@@ -63,5 +67,28 @@ export default {
       paymentNote: 'Kaffaltii harkaan kallattiin CBE, Telebirr, yookaan CBE Birr nagahee waliin.',
       totalAmount: 'Maallaqa Waliigalaa',
     },
+  },
+
+  /* ── Location cascade chrome ── */
+  searchCascade: {
+    search: 'Barbaadi',
+    searchRegions: 'Naannoo barbaadi…',
+    searchZones: 'Zoonii barbaadi…',
+    searchCities: 'Magaalaa barbaadi…',
+    searchSubcities: 'Magaalaa xiqqaa barbaadi…',
+    searchWoredas: 'Aanaa barbaadi…',
+    anyAt: 'Kamiyyuu {level} keessatti',
+    noResults: 'Waliin hin deemne',
+    suggestedDestinations: 'Bakkeewwan Durtii',
+    nearby: 'Naannoo',
+    nearbySubtitle: 'Waan si naannoo jiru argadhu',
+    regionSubtitle: 'Naannoo sakatta\'i',
+    searchAnywhereFor: 'Bakka kamiyyuu "{query}" barbaadi',
+    searchAnywhereSubtitle: 'Galmeewwan jecha kana qaban barbaadi',
+  },
+
+  /* ── When panel chrome ── */
+  searchWhen: {
+    duration: 'Yeroo Turaa',
   },
 };

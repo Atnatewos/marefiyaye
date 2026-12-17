@@ -7,11 +7,9 @@
 //  *   Airbnb-style inline guest counter. Stays open while adjusting — closes
 //  *   only when the parent decides (via Done button or outside click).
 //  *
-//  *   Props:
-//  *     value     — { adults, children, infants }
-//  *     onChange  — (nextValue) => void
-//  *     onDone    — () => void
-//  *     maxGuests — number (adults + children must stay ≤ this)
+//  *   The root element carries both the `bg-bg` utility and an inline
+//  *   `backgroundColor` bound to `--color-bg`, so the picker reads as a solid
+//  *   floating surface regardless of its parent container.
 //  * ─────────────────────────────────────────────────────────────────────────────
 //  */
 
@@ -74,7 +72,10 @@
 //   const reachedCapacity = adultsPlusChildren >= maxGuests;
 
 //   return (
-//     <div className="p-4">
+//     <div
+//       className="p-4 bg-bg text-fg rounded-md border border-border shadow-modal"
+//       style={{ backgroundColor: 'rgb(var(--color-bg))' }}
+//     >
 //       <Counter
 //         label={t('booking.guest.adults')}
 //         hint={t('booking.guest.adultsHint')}
@@ -136,17 +137,6 @@
 
 
 
-
-
-
-
-
-
-
-
-
-
-
 /**
  * ─────────────────────────────────────────────────────────────────────────────
  * MAREFIYAYE WEB — GuestPicker
@@ -155,6 +145,9 @@
  * Purpose:
  *   Airbnb-style inline guest counter. Stays open while adjusting — closes
  *   only when the parent decides (via Done button or outside click).
+ *
+ *   Compact sizing — rows use `py-3.5` (down from `py-4`) so the panel fits
+ *   comfortably in the pill's 380px-wide Who panel without feeling cramped.
  *
  *   The root element carries both the `bg-bg` utility and an inline
  *   `backgroundColor` bound to `--color-bg`, so the picker reads as a solid
@@ -169,7 +162,7 @@ import { cn } from '../../lib/utils.js';
 
 function Counter({ label, hint, value, min = 0, max = 20, onChange, disabled }) {
   return (
-    <div className="flex items-center justify-between py-4 border-b border-border last:border-0">
+    <div className="flex items-center justify-between py-3.5 border-b border-border last:border-0">
       <div>
         <p className="text-sm font-bold text-fg">{label}</p>
         <p className="text-xs text-muted mt-0.5">{hint}</p>

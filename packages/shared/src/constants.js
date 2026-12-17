@@ -242,6 +242,7 @@ export const SETTINGS_CATEGORIES = Object.freeze({
   THEME: 'theme',
   BOOKING: 'booking',
   SEO: 'seo',
+  SEARCH: 'search',
 });
 
 export const SETTINGS_CATEGORY_VALUES = Object.freeze(Object.values(SETTINGS_CATEGORIES));

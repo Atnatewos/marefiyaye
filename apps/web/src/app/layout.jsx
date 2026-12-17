@@ -14,8 +14,13 @@
  *           AuthProvider
  *             ToastProvider
  *               FavoritesProvider
- *                 ConfirmProvider
- *                   children
+ *                 LocationProvider  ← caches the location tree once per session
+ *                   ConfirmProvider
+ *                     children
+ *
+ *   `LocationProvider` is mounted above `ConfirmProvider` because the search
+ *   pill (which uses the location cascade) can render anywhere under `(main)`,
+ *   and confirm modals may chain into forms that pick locations.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -31,6 +36,7 @@ import { ConfigProvider } from '@/contexts/ConfigContext.jsx';
 import { ThemeProvider } from '@/contexts/ThemeContext.jsx';
 import { AuthProvider } from '@/contexts/AuthContext.jsx';
 import { FavoritesProvider } from '@/contexts/FavoritesContext.jsx';
+import { LocationProvider } from '@/contexts/LocationContext.jsx';
 import { ToastProvider } from '@/contexts/ToastContext.jsx';
 import { ConfirmProvider } from '@/contexts/ConfirmContext.jsx';
 import {
@@ -161,7 +167,7 @@ function buildThemeStyle(settings) {
   if (settings['theme.radius_md']) lightDeclarations.push(`--radius-md: ${settings['theme.radius_md']};`);
   if (settings['theme.radius_lg']) lightDeclarations.push(`--radius-lg: ${settings['theme.radius_lg']};`);
 
-  // Dark-mode background override only applies inside `.dark`
+  /* Dark-mode background override only applies inside `.dark` */
   if (darkBg) darkDeclarations.push(`--color-bg: ${darkBg};`);
 
   const parts = [];
@@ -221,7 +227,9 @@ export default async function RootLayout({ children }) {
               <AuthProvider initialUser={user} initialImpersonatedBy={impersonatedBy}>
                 <ToastProvider>
                   <FavoritesProvider initialIds={favoriteIds}>
-                    <ConfirmProvider>{children}</ConfirmProvider>
+                    <LocationProvider>
+                      <ConfirmProvider>{children}</ConfirmProvider>
+                    </LocationProvider>
                   </FavoritesProvider>
                 </ToastProvider>
               </AuthProvider>
