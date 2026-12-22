@@ -6,11 +6,22 @@
  * Purpose:
  *   Business logic for host profile creation, admin verification, and
  *   admin host listing.
+ *
+ * Notification dispatch:
+ *   - setVerification (verified)  → notifyHostVerified
+ *   - setVerification (rejected)  → notifyHostRejected (with reason)
+ *   - setVerification (suspended) → no notification (out-of-band admin action)
+ *   - registerHost                → no notification (user just applied —
+ *                                   the admin queue picks it up as a new row)
+ *
+ *   All notification calls are wrapped in try/catch — a notification failure
+ *   must never abort the underlying verification action.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
 import hostModel from '../models/host.model.js';
 import auditService from './audit.service.js';
+import notificationService from './notification.service.js';
 import { AUDIT_RESOURCES } from '../config/constants.js';
 import { AppError } from '../middleware/error.middleware.js';
 import { logger } from '../utils/logger.js';
@@ -93,6 +104,15 @@ export async function updateOwnProfile({ userId, patch }) {
 }
 
 /**
+ * Admin sets a host's verification status: verified / rejected / suspended.
+ *
+ * Fires the host notification:
+ *   - verified  → notifyHostVerified
+ *   - rejected  → notifyHostRejected (with reason)
+ *   - suspended → no notification (out-of-band admin action)
+ *
+ * The host user id comes from the host row (host.user_id).
+ *
  * @param {object} params
  * @param {string} params.hostId
  * @param {'verified'|'rejected'|'suspended'} params.status
@@ -129,6 +149,28 @@ export async function setVerification({ hostId, status, reason, actorId, ip = nu
     ip,
     userAgent,
   });
+
+  /* Notify the host user on verified / rejected */
+  try {
+    const hostUserId = existing.user_id || updated?.user_id || null;
+    if (hostUserId) {
+      if (status === 'verified') {
+        await notificationService.notifyHostVerified({ userId: hostUserId });
+      } else if (status === 'rejected') {
+        await notificationService.notifyHostRejected({
+          userId: hostUserId,
+          reason,
+        });
+      }
+      /* suspended → no notification (internal admin action) */
+    }
+  } catch (notifErr) {
+    logger.warn('[host] verification notification failed', {
+      error: notifErr?.message,
+      hostId,
+      status,
+    });
+  }
 
   logger.info('[host] verification updated', { hostId, status, actorId });
   return updated;

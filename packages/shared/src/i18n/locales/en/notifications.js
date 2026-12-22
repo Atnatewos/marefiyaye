@@ -1,7 +1,10 @@
 /**
  * English Locale — Notifications Namespace (Nested Format)
  * Path: packages/shared/src/i18n/locales/en/notifications.js
+ *
  * Scope: in-app notification titles + bodies (rendered in the user's language).
+ * Every key referenced by notification.service.js must live here. Other
+ * locales (am, om, ti) mirror the same shape with their own translations.
  */
 export default {
   notifications: {
@@ -16,7 +19,7 @@ export default {
       },
       cancelled: {
         title: 'Booking cancelled',
-        body: 'Your booking for {listing} was cancelled.',
+        body: 'Your booking for {listing} was cancelled. {reason}',
       },
       completed: {
         title: 'Stay completed',
@@ -26,7 +29,7 @@ export default {
     payment: {
       submitted: {
         title: 'Payment submitted',
-        body: 'We received your payment receipt. Our team is verifying it.',
+        body: 'A payment receipt for booking {booking} is awaiting verification.',
       },
       verified: {
         title: 'Payment verified',
@@ -55,6 +58,48 @@ export default {
       rejected: {
         title: 'Host verification rejected',
         body: 'Your host verification was rejected. Reason: {reason}',
+      },
+    },
+    viewing: {
+      requested: {
+        title: 'Viewing requested',
+        body: '{guest} requested to view {listing}.',
+      },
+      confirmed: {
+        title: 'Viewing confirmed',
+        body: 'Your viewing of {listing} is confirmed for {date}.',
+      },
+      cancelled: {
+        title: 'Viewing cancelled',
+        body: 'Your viewing of {listing} has been cancelled. {reason}',
+      },
+    },
+    lease: {
+      application_received: {
+        title: 'Lease application received',
+        body: '{guest} applied for a lease on {listing}.',
+      },
+      approved: {
+        title: 'Lease approved',
+        body: 'Your lease application for {listing} was approved.',
+      },
+      rejected: {
+        title: 'Lease rejected',
+        body: 'Your lease application for {listing} was rejected. Reason: {reason}',
+      },
+    },
+    admin: {
+      payment_pending: {
+        title: 'Payment awaiting verification',
+        body: 'Booking {booking} has a new payment proof pending review.',
+      },
+      listing_pending: {
+        title: 'Listing awaiting approval',
+        body: 'New listing "{listing}" is pending review.',
+      },
+      host_pending: {
+        title: 'Host awaiting verification',
+        body: '{user} submitted a host application.',
       },
     },
     broadcast: {

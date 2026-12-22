@@ -135,6 +135,27 @@ export async function list({ role, status, limit, offset }) {
   return { rows: rowsResult.rows, total: countResult.rows[0].total };
 }
 
+/**
+ * Returns all active admins and super_admins. Used for admin-facing
+ * notification fan-out (payments pending verification, listing approvals,
+ * host applications).
+ *
+ * Ordered by created_at ASC so the longest-serving admin gets notified
+ * first — deterministic ordering helps tests and audit logs.
+ *
+ * @returns {Promise<Array<{ id: string, email: string, full_name: string }>>}
+ */
+export async function listAdmins() {
+  const result = await query(
+    `SELECT id, email, full_name
+     FROM users
+     WHERE role IN ('admin', 'super_admin')
+       AND status = 'active'
+     ORDER BY created_at ASC`
+  );
+  return result.rows;
+}
+
 /* ── Writes ──────────────────────────────────────────────────────────────── */
 
 /**
@@ -231,6 +252,7 @@ export default Object.freeze({
   findByEmailWithPassword,
   findByPhone,
   list,
+  listAdmins,
   create,
   touchLastLogin,
   updatePasswordHash,

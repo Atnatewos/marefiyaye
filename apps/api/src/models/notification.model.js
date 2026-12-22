@@ -6,13 +6,31 @@
  * Purpose:
  *   SQL for in-app notifications. Titles/bodies are stored as i18n keys +
  *   interpolation params so the same row renders in EN or AM.
+ *
+ *   Functions:
+ *     - create               → insert a new notification
+ *     - listByUser           → paginated list, returns { rows, total, unread }
+ *     - markRead             → flip one notification to read for a user
+ *     - markAllRead          → flip all unread notifications to read
+ *     - remove               → delete a single notification owned by a user
+ *     - deleteReadOlderThan  → cleanup job: delete old read notifications
+ *
+ * All queries are parameterized. No string interpolation of user input.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
 import { query } from '../db/pool.js';
 
 /**
+ * Inserts a new notification and returns the full row.
+ *
  * @param {object} data
+ * @param {string} data.user_id      — recipient
+ * @param {string} data.type         — NOTIFICATION_TYPES value
+ * @param {string} data.title_key    — i18n key (e.g. 'notifications.booking.created.title')
+ * @param {string} data.body_key     — i18n key (e.g. 'notifications.booking.created.body')
+ * @param {object} [data.body_params] — interpolation params for the body
+ * @param {string|null} [data.link]  — optional deep-link destination
  * @returns {Promise<object>}
  */
 export async function create(data) {
@@ -35,9 +53,12 @@ export async function create(data) {
 /**
  * Lists notifications for a user, newest first.
  *
+ * Returns both the page of rows AND aggregate counts so a single call
+ * serves both the dropdown (unread badge) and the notifications page.
+ *
  * @param {object} params
  * @param {string} params.user_id
- * @param {boolean} [params.unread_only]
+ * @param {boolean} [params.unread_only=false]
  * @param {number} params.limit
  * @param {number} params.offset
  * @returns {Promise<{ rows: object[], total: number, unread: number }>}
@@ -52,6 +73,7 @@ export async function listByUser({ user_id, unread_only = false, limit, offset }
 
   const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
+  /* Aggregate counts — total in filter scope + total unread overall */
   const countResult = await query(
     `SELECT COUNT(*)::int AS total,
             COUNT(*) FILTER (WHERE is_read = FALSE)::int AS unread
@@ -78,6 +100,9 @@ export async function listByUser({ user_id, unread_only = false, limit, offset }
 }
 
 /**
+ * Marks a single notification as read, scoped to the owning user.
+ * A notification belonging to another user is a no-op (returns null).
+ *
  * @param {string} id
  * @param {string} userId
  * @returns {Promise<object|null>}
@@ -94,8 +119,10 @@ export async function markRead(id, userId) {
 }
 
 /**
+ * Marks all unread notifications for a user as read.
+ *
  * @param {string} userId
- * @returns {Promise<number>}
+ * @returns {Promise<number>} rows updated
  */
 export async function markAllRead(userId) {
   const result = await query(
@@ -108,9 +135,11 @@ export async function markAllRead(userId) {
 }
 
 /**
+ * Removes a single notification, scoped to the owning user.
+ *
  * @param {string} id
  * @param {string} userId
- * @returns {Promise<boolean>}
+ * @returns {Promise<boolean>} true if deleted, false if not found
  */
 export async function remove(id, userId) {
   const result = await query(
@@ -120,10 +149,28 @@ export async function remove(id, userId) {
   return result.rowCount > 0;
 }
 
+/**
+ * Deletes read notifications older than `days` days.
+ * Used by the cleanup job (config-driven via `notifications.retention_days`).
+ *
+ * @param {number} days
+ * @returns {Promise<number>} rows deleted
+ */
+export async function deleteReadOlderThan(days) {
+  const result = await query(
+    `DELETE FROM notifications
+     WHERE is_read = TRUE
+       AND created_at < NOW() - ($1 || ' days')::interval`,
+    [days]
+  );
+  return result.rowCount;
+}
+
 export default Object.freeze({
   create,
   listByUser,
   markRead,
   markAllRead,
   remove,
+  deleteReadOlderThan,
 });

@@ -36,6 +36,15 @@ function readPagination(req) {
 
 /**
  * GET /api/v1/me/notifications
+ *
+ * Response shape:
+ *   {
+ *     data: {
+ *       notifications: [{ id, type, title, body, link, is_read, created_at }],
+ *       unread: number
+ *     },
+ *     meta: { page, limit, total, totalPages }
+ *   }
  */
 export async function listHandler(req, res) {
   const { limit, offset, page } = readPagination(req);
@@ -64,7 +73,7 @@ export async function listHandler(req, res) {
   return ok(
     res,
     { notifications: rendered, unread },
-    { meta: { page, limit, total, totalPages: Math.ceil(total / limit) } }
+    { meta: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 } }
   );
 }
 

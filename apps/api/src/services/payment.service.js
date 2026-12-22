@@ -11,12 +11,22 @@
  *     4. Admin rejects  → payment.status = rejected, booking back to pending_payment
  *
  *   All transitions write audit + booking events.
+ *
+ * Notification dispatch:
+ *   - submitPayment  → fan out to every admin (new payment proof pending)
+ *   - verifyPayment  → notify the guest (payment confirmed)
+ *   - rejectPayment  → notify the guest (with reason)
+ *
+ *   All notification calls are wrapped in try/catch — a notification failure
+ *   must never abort the underlying payment operation.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
 import paymentModel from '../models/payment.model.js';
 import bookingModel from '../models/booking.model.js';
+import userModel from '../models/user.model.js';
 import auditService from './audit.service.js';
+import notificationService from './notification.service.js';
 import { AUDIT_RESOURCES } from '../config/constants.js';
 import { AppError } from '../middleware/error.middleware.js';
 import { logger } from '../utils/logger.js';
@@ -25,6 +35,9 @@ import { logger } from '../utils/logger.js';
 
 /**
  * Guest submits a payment receipt for a booking.
+ *
+ * Fires `notifyPaymentSubmitted` to every active admin so they see the new
+ * pending payment in their notification bell.
  *
  * @param {object} params
  * @param {string} params.guestId
@@ -71,6 +84,23 @@ export async function submitPayment({ guestId, data }) {
     payload: { payment_id: payment.id, reference: data.reference },
   });
 
+  /* Notify every admin that a new payment proof is pending */
+  try {
+    const admins = await userModel.listAdmins();
+    for (const admin of admins) {
+      await notificationService.notifyPaymentSubmitted({
+        adminId: admin.id,
+        bookingCode: booking.code,
+        paymentId: payment.id,
+      });
+    }
+  } catch (notifErr) {
+    logger.warn('[payment] admin notification failed', {
+      error: notifErr?.message,
+      paymentId: payment.id,
+    });
+  }
+
   logger.info('[payment] submitted', {
     paymentId: payment.id,
     bookingId: booking.id,
@@ -84,6 +114,8 @@ export async function submitPayment({ guestId, data }) {
 
 /**
  * Admin verifies a payment. Flips payment → verified, booking → confirmed.
+ *
+ * Fires `notifyPaymentVerified` to the guest.
  *
  * @param {object} params
  * @param {string} params.paymentId
@@ -135,6 +167,23 @@ export async function verifyPayment({ paymentId, actorId, ip = null, userAgent =
     userAgent,
   });
 
+  /* Notify the guest that the payment is verified */
+  try {
+    const guestId = payment.user_id || updatedBooking?.guest_id || null;
+    if (guestId) {
+      await notificationService.notifyPaymentVerified({
+        userId: guestId,
+        amount: payment.amount ?? payment.amount_etb ?? 0,
+        bookingId: payment.booking_id,
+      });
+    }
+  } catch (notifErr) {
+    logger.warn('[payment] guest notification failed', {
+      error: notifErr?.message,
+      paymentId,
+    });
+  }
+
   logger.info('[payment] verified', { paymentId, actorId });
   return { payment: updatedPayment, booking: updatedBooking };
 }
@@ -142,6 +191,8 @@ export async function verifyPayment({ paymentId, actorId, ip = null, userAgent =
 /**
  * Admin rejects a payment. Flips payment → rejected, booking → pending_payment
  * so the guest can retry.
+ *
+ * Fires `notifyPaymentRejected` to the guest with the rejection reason.
  *
  * @param {object} params
  * @param {string} params.paymentId
@@ -194,6 +245,23 @@ export async function rejectPayment({ paymentId, reason, actorId, ip = null, use
     ip,
     userAgent,
   });
+
+  /* Notify the guest that the payment was rejected, with the reason */
+  try {
+    const guestId = payment.user_id || updatedBooking?.guest_id || null;
+    if (guestId) {
+      await notificationService.notifyPaymentRejected({
+        userId: guestId,
+        reason,
+        bookingId: payment.booking_id,
+      });
+    }
+  } catch (notifErr) {
+    logger.warn('[payment] guest notification failed', {
+      error: notifErr?.message,
+      paymentId,
+    });
+  }
 
   logger.info('[payment] rejected', { paymentId, actorId });
   return { payment: updatedPayment, booking: updatedBooking };

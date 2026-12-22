@@ -5,20 +5,20 @@
  *
  * Purpose:
  *   Bell icon button + dropdown list of notifications. Fetches on open,
- *   polls every 30s. Mark-all-read + individual delete. Uses the API's
- *   server-rendered i18n titles/bodies — zero client translation needed.
+ *   polls every 30s. Mark-all-read + individual delete + link to full page.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Bell, Check, X } from 'lucide-react';
+import Link from 'next/link';
+import { Bell, X } from 'lucide-react';
 import api from '../../lib/api.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useI18n } from '../../hooks/useI18n.js';
 import { cn } from '../../lib/utils.js';
-import { Badge, Button, Spinner } from '../ui';
+import { Button, Spinner } from '../ui';
 
 const POLL_MS = 30_000;
 
@@ -52,7 +52,7 @@ export default function NotificationsDropdown() {
     };
   }, [open, isAuthenticated]);
 
-  /* Poll for unread while authenticated */
+  /* Poll for unread */
   useEffect(() => {
     if (!isAuthenticated) return;
     let cancelled = false;
@@ -155,12 +155,10 @@ export default function NotificationsDropdown() {
                     <p className="font-bold text-xs text-fg truncate">{n.title}</p>
                     <p className="text-xs text-muted mt-0.5 line-clamp-2">{n.body}</p>
                     <p className="text-[10px] text-muted mt-1">
-                      {new Date(n.created_at).toLocaleDateString(lang === 'am' ? 'am-ET' : 'en-GB', {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
+                      {new Date(n.created_at).toLocaleDateString(
+                        lang === 'am' ? 'am-ET' : 'en-GB',
+                        { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }
+                      )}
                     </p>
                   </div>
                   <button
@@ -173,6 +171,17 @@ export default function NotificationsDropdown() {
                   </button>
                 </div>
               ))}
+          </div>
+
+          {/* Footer — link to full page */}
+          <div className="mt-3 pt-3 border-t border-border text-center">
+            <Link
+              href="/notifications"
+              onClick={() => setOpen(false)}
+              className="text-xs font-semibold text-brand-500 hover:underline"
+            >
+              {t('common.notifications.viewAll')} →
+            </Link>
           </div>
         </div>
       )}
