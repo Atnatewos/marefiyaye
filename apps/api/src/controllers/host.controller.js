@@ -2,9 +2,6 @@
  * ─────────────────────────────────────────────────────────────────────────────
  * MAREFIYAYE API — Host Controller
  * Path: apps/api/src/controllers/host.controller.js
- *
- * Purpose:
- *   HTTP glue for host registration, self-profile, and admin verification.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -12,10 +9,6 @@ import { ok, created } from '../utils/response.js';
 import hostService from '../services/host.service.js';
 import { PAGINATION_LIMITS } from '../config/constants.js';
 
-/**
- * @param {import('express').Request} req
- * @returns {{ limit: number, offset: number, page: number }}
- */
 function readPagination(req) {
   const page = Math.max(
     PAGINATION_LIMITS.MIN_PAGE,
@@ -31,56 +24,29 @@ function readPagination(req) {
   return { limit, offset: (page - 1) * limit, page };
 }
 
-/* ── Self ────────────────────────────────────────────────────────────────── */
-
-/**
- * GET /api/v1/host/me
- */
 export async function getOwnHandler(req, res) {
   const host = await hostService.getByUserId(req.user.id);
   return ok(res, { host });
 }
 
-/**
- * POST /api/v1/host/register
- */
 export async function registerHandler(req, res) {
-  const host = await hostService.registerHost({
-    userId: req.user.id,
-    data: req.body,
-  });
+  const host = await hostService.registerHost({ userId: req.user.id, data: req.body });
   return created(res, { host });
 }
 
-/**
- * PATCH /api/v1/host/me
- */
 export async function updateOwnHandler(req, res) {
-  const host = await hostService.updateOwnProfile({
-    userId: req.user.id,
-    patch: req.body,
-  });
+  const host = await hostService.updateOwnProfile({ userId: req.user.id, patch: req.body });
   return ok(res, { host });
 }
 
-/* ── Admin ───────────────────────────────────────────────────────────────── */
-
-/**
- * GET /api/v1/admin/hosts
- */
 export async function listAdminHandler(req, res) {
   const { limit, offset, page } = readPagination(req);
   const filters = {
     verification_status: req.query.verification_status || undefined,
     status: req.query.status || undefined,
+    search: req.query.search || undefined,
   };
-
-  const { rows, total } = await hostService.listAdmin({
-    ...filters,
-    limit,
-    offset,
-  });
-
+  const { rows, total } = await hostService.listAdmin({ ...filters, limit, offset });
   return ok(
     res,
     { hosts: rows },
@@ -88,14 +54,47 @@ export async function listAdminHandler(req, res) {
   );
 }
 
-/**
- * PATCH /api/v1/admin/hosts/:id/verify
- */
 export async function verifyHandler(req, res) {
   const host = await hostService.setVerification({
     hostId: req.params.id,
     status: req.body.status,
     reason: req.body.reason || null,
+    actorId: req.user.id,
+    ip: req.ip,
+    userAgent: req.get('user-agent') || null,
+  });
+  return ok(res, { host });
+}
+
+export async function adminDetailHandler(req, res) {
+  const host = await hostService.getById(req.params.id);
+  return ok(res, { host });
+}
+
+export async function adminUpdateHandler(req, res) {
+  const host = await hostService.adminUpdateHost({
+    hostId: req.params.id,
+    patch: req.body,
+    actorId: req.user.id,
+    ip: req.ip,
+    userAgent: req.get('user-agent') || null,
+  });
+  return ok(res, { host });
+}
+
+export async function adminSuspendHandler(req, res) {
+  const host = await hostService.adminSuspend({
+    hostId: req.params.id,
+    actorId: req.user.id,
+    ip: req.ip,
+    userAgent: req.get('user-agent') || null,
+  });
+  return ok(res, { host });
+}
+
+export async function adminReactivateHandler(req, res) {
+  const host = await hostService.adminReactivate({
+    hostId: req.params.id,
     actorId: req.user.id,
     ip: req.ip,
     userAgent: req.get('user-agent') || null,
@@ -109,4 +108,8 @@ export default Object.freeze({
   updateOwnHandler,
   listAdminHandler,
   verifyHandler,
+  adminDetailHandler,
+  adminUpdateHandler,
+  adminSuspendHandler,
+  adminReactivateHandler,
 });

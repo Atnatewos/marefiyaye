@@ -1,13 +1,7 @@
 /**
  * ─────────────────────────────────────────────────────────────────────────────
  * MAREFIYAYE API — Listing Routes
- * Path: apps/api/src/routes/listing.routes.js
- *
- * Purpose:
- *   Three routers exported:
- *     - publicRouter   → GET /listings, GET /listings/:id
- *     - hostRouter     → GET/POST/PATCH /host/listings
- *     - adminRouter    → GET /admin/listings, PATCH /admin/listings/:id/moderate
+ * Path: apps/api/src/routes/listings.routes.js
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -15,12 +9,13 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import { requireAdmin } from '../middleware/role.middleware.js';
-import { listingCreateSchema, listingUpdateSchema } from '@marefiyaye/shared/validators';
+import {
+  listingCreateSchema,
+  listingUpdateSchema,
+  adminListingEditSchema,
+} from '@marefiyaye/shared/validators';
 import controller from '../controllers/listings.controller.js';
 
-/**
- * @param {import('zod').ZodTypeAny} schema
- */
 function validateBody(schema) {
   return (req, _res, next) => {
     try {
@@ -32,17 +27,11 @@ function validateBody(schema) {
   };
 }
 
-/* ── Public ──────────────────────────────────────────────────────────────── */
-
 export const publicRouter = Router();
-
 publicRouter.get('/', asyncHandler(controller.browseHandler));
 publicRouter.get('/:id', asyncHandler(controller.getPublicHandler));
 
-/* ── Host ────────────────────────────────────────────────────────────────── */
-
 export const hostRouter = Router();
-
 hostRouter.get('/', requireAuth, asyncHandler(controller.listOwnHandler));
 hostRouter.post(
   '/',
@@ -57,16 +46,26 @@ hostRouter.patch(
   asyncHandler(controller.updateOwnHandler)
 );
 
-/* ── Admin ───────────────────────────────────────────────────────────────── */
-
 export const adminRouter = Router();
-
 adminRouter.get('/', requireAuth, requireAdmin, asyncHandler(controller.listAdminHandler));
+adminRouter.get(
+  '/:id',
+  requireAuth,
+  requireAdmin,
+  asyncHandler(controller.adminDetailHandler)
+);
 adminRouter.patch(
   '/:id/moderate',
   requireAuth,
   requireAdmin,
   asyncHandler(controller.moderateHandler)
+);
+adminRouter.patch(
+  '/:id',
+  requireAuth,
+  requireAdmin,
+  validateBody(adminListingEditSchema),
+  asyncHandler(controller.adminUpdateHandler)
 );
 
 export default Object.freeze({ publicRouter, hostRouter, adminRouter });

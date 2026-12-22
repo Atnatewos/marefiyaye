@@ -6,7 +6,7 @@
  * Purpose:
  *   Three routers:
  *     - guestRouter  → /bookings/quote, /bookings, /bookings/:id, /me/bookings
- *     - adminRouter  → /admin/bookings + status change
+ *     - adminRouter  → /admin/bookings + detail + status change
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -20,9 +20,6 @@ import {
 } from '@marefiyaye/shared/validators';
 import controller from '../controllers/bookings.controller.js';
 
-/**
- * @param {import('zod').ZodTypeAny} schema
- */
 function validateBody(schema) {
   return (req, _res, next) => {
     try {
@@ -53,7 +50,7 @@ guestRouter.post(
 
 guestRouter.get('/:id', requireAuth, asyncHandler(controller.getGuestHandler));
 
-/* ── Me (guest's bookings) ───────────────────────────────────────────────── */
+/* ── Me ──────────────────────────────────────────────────────────────────── */
 
 export const meRouter = Router();
 
@@ -68,6 +65,13 @@ adminRouter.get(
   requireAuth,
   requireAdmin,
   asyncHandler(controller.listAdminHandler)
+);
+
+adminRouter.get(
+  '/:id',
+  requireAuth,
+  requireAdmin,
+  asyncHandler(controller.adminDetailHandler)
 );
 
 adminRouter.patch(

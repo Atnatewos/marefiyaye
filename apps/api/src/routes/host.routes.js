@@ -4,9 +4,14 @@
  * Path: apps/api/src/routes/host.routes.js
  *
  * Purpose:
- *   Two routers exported:
- *     - hostRouter   → GET/POST/PATCH /host
- *     - adminRouter  → GET /admin/hosts, PATCH /admin/hosts/:id/verify
+ *   Three routers:
+ *     - hostRouter   → GET/POST/PATCH /host (host self-service)
+ *     - adminRouter  → GET /admin/hosts, detail, verify, edit, suspend, reactivate
+ *
+ * Inline schemas:
+ *   hostRegisterSchema / hostUpdateSchema / hostVerifySchema are defined here
+ *   because they are host-route concerns only. adminHostEditSchema is imported
+ *   from shared because the admin UI also uses it.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -15,6 +20,7 @@ import { z } from 'zod';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import { requireAdmin } from '../middleware/role.middleware.js';
+import { adminHostEditSchema } from '@marefiyaye/shared/validators';
 import controller from '../controllers/host.controller.js';
 
 /* ── Inline schemas (host-specific) ──────────────────────────────────────── */
@@ -79,12 +85,41 @@ adminRouter.get(
   asyncHandler(controller.listAdminHandler)
 );
 
+adminRouter.get(
+  '/:id',
+  requireAuth,
+  requireAdmin,
+  asyncHandler(controller.adminDetailHandler)
+);
+
 adminRouter.patch(
   '/:id/verify',
   requireAuth,
   requireAdmin,
   validateBody(hostVerifySchema),
   asyncHandler(controller.verifyHandler)
+);
+
+adminRouter.patch(
+  '/:id',
+  requireAuth,
+  requireAdmin,
+  validateBody(adminHostEditSchema),
+  asyncHandler(controller.adminUpdateHandler)
+);
+
+adminRouter.post(
+  '/:id/suspend',
+  requireAuth,
+  requireAdmin,
+  asyncHandler(controller.adminSuspendHandler)
+);
+
+adminRouter.post(
+  '/:id/reactivate',
+  requireAuth,
+  requireAdmin,
+  asyncHandler(controller.adminReactivateHandler)
 );
 
 export default Object.freeze({ hostRouter, adminRouter });

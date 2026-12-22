@@ -2,19 +2,12 @@
  * ─────────────────────────────────────────────────────────────────────────────
  * MAREFIYAYE API — Listing Controller
  * Path: apps/api/src/controllers/listings.controller.js
- *
- * Purpose:
- *   HTTP glue for public browse, host CRUD, and admin moderation.
- *
- *   Public browse accepts the legacy query set, the extended filters, the
- *   canonical location codes, AND (new) date/guest filters:
- *     - check_in, check_out  → availability window
- *     - guests               → `adults:2,children:1,infants:0` (URL-encoded)
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
-import { ok, created } from '../utils/response.js';
+import { ok, created, fail } from '../utils/response.js';
 import listingService from '../services/listing.service.js';
+import listingModel from '../models/listing.model.js';
 import { PAGINATION_LIMITS } from '../config/constants.js';
 
 const ALLOWED_SORTS = new Set(['newest', 'price_asc', 'price_desc', 'rating_desc']);
@@ -29,9 +22,7 @@ function parsePositiveInt(raw) {
 
 function parseAmenities(raw) {
   if (typeof raw !== 'string' || !raw.trim()) return [];
-  return [...new Set(
-    raw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
-  )];
+  return [...new Set(raw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))];
 }
 
 function parseString(raw) {
@@ -40,14 +31,6 @@ function parseString(raw) {
   return s.length > 0 ? s : undefined;
 }
 
-/**
- * Parses the guests URL param.
- * Format: `adults:2,children:1,infants:0` (URL-encoded by the frontend).
- * Returns null if no guests are specified — the caller omits the filter.
- *
- * @param {unknown} raw
- * @returns {{ adults: number, children: number, infants: number } | null}
- */
 function parseGuests(raw) {
   if (typeof raw !== 'string' || !raw.trim()) return null;
   const out = { adults: 0, children: 0, infants: 0 };
@@ -59,9 +42,6 @@ function parseGuests(raw) {
   return out;
 }
 
-/**
- * Validates a date string is YYYY-MM-DD and returns it, or undefined.
- */
 function parseDate(raw) {
   if (typeof raw !== 'string') return undefined;
   const s = raw.trim();
@@ -86,20 +66,15 @@ function readPagination(req) {
   return { limit, offset: (page - 1) * limit, page };
 }
 
-/* ── Public ──────────────────────────────────────────────────────────────── */
-
 export async function browseHandler(req, res) {
   const { limit, offset, page } = readPagination(req);
-
   const rawSort = req.query.sort;
-  const sort = typeof rawSort === 'string' && ALLOWED_SORTS.has(rawSort)
-    ? rawSort
-    : 'newest';
-
+  const sort = typeof rawSort === 'string' && ALLOWED_SORTS.has(rawSort) ? rawSort : 'newest';
   const rawStayType = req.query.stay_type;
-  const stay_type = typeof rawStayType === 'string' && ALLOWED_STAY_TYPES.has(rawStayType)
-    ? rawStayType
-    : undefined;
+  const stay_type =
+    typeof rawStayType === 'string' && ALLOWED_STAY_TYPES.has(rawStayType)
+      ? rawStayType
+      : undefined;
 
   const checkIn = parseDate(req.query.check_in);
   const checkOut = parseDate(req.query.check_out);
@@ -165,12 +140,9 @@ export async function getPublicHandler(req, res) {
   return ok(res, { listing });
 }
 
-/* ── Host ────────────────────────────────────────────────────────────────── */
-
 export async function listOwnHandler(req, res) {
   const { limit, offset, page } = readPagination(req);
   const { rows, total } = await listingService.listOwn(req.user.id, limit, offset);
-
   return ok(
     res,
     { listings: rows },
@@ -195,26 +167,35 @@ export async function updateOwnHandler(req, res) {
   return ok(res, { listing });
 }
 
-/* ── Admin ───────────────────────────────────────────────────────────────── */
-
 export async function listAdminHandler(req, res) {
   const { limit, offset, page } = readPagination(req);
   const filters = {
     status: req.query.status || undefined,
     host_id: req.query.host_id || undefined,
+    search: req.query.search || undefined,
   };
-
   const { rows, total } = await listingService.listAdmin({
     filters,
     limit,
     offset,
   });
-
   return ok(
     res,
     { listings: rows },
     { meta: { page, limit, total, totalPages: Math.ceil(total / limit) } }
   );
+}
+
+export async function adminDetailHandler(req, res) {
+  const listing = await listingModel.findById(req.params.id);
+  if (!listing) {
+    return fail(res, {
+      status: 404,
+      code: 'listing.not_found',
+      message: 'errors.listing.notFound',
+    });
+  }
+  return ok(res, { listing });
 }
 
 export async function moderateHandler(req, res) {
@@ -229,6 +210,17 @@ export async function moderateHandler(req, res) {
   return ok(res, { listing });
 }
 
+export async function adminUpdateHandler(req, res) {
+  const listing = await listingService.adminUpdateListing({
+    listingId: req.params.id,
+    patch: req.body,
+    actorId: req.user.id,
+    ip: req.ip,
+    userAgent: req.get('user-agent') || null,
+  });
+  return ok(res, { listing });
+}
+
 export default Object.freeze({
   browseHandler,
   getPublicHandler,
@@ -236,5 +228,7 @@ export default Object.freeze({
   createHandler,
   updateOwnHandler,
   listAdminHandler,
+  adminDetailHandler,
   moderateHandler,
+  adminUpdateHandler,
 });

@@ -1,17 +1,316 @@
+// /**
+//  * ─────────────────────────────────────────────────────────────────────────────
+//  * MAREFIYAYE API — Listing Service
+//  * Path: apps/api/src/services/listing.service.js
+//  *
+//  * Purpose:
+//  *   Business logic for public browse, host CRUD, admin moderation.
+//  *
+//  * Notification dispatch:
+//  *   - moderateListing → notify host on approve / reject with reason
+//  *   - createListing   → no notification (host acted on their own listing)
+//  *
+//  *   All notification calls are wrapped in try/catch — a notification failure
+//  *   must never abort the underlying moderation action.
+//  * ─────────────────────────────────────────────────────────────────────────────
+//  */
+
+// import listingModel from '../models/listing.model.js';
+// import hostModel from '../models/host.model.js';
+// import auditService from './audit.service.js';
+// import configService from './config.service.js';
+// import notificationService from './notification.service.js';
+// import { AUDIT_ACTIONS, AUDIT_RESOURCES } from '../config/constants.js';
+// import { LISTING_STATUS, HOST_STATUS } from '@marefiyaye/shared/constants';
+// import { AppError } from '../middleware/error.middleware.js';
+// import { logger } from '../utils/logger.js';
+
+// /* ── Public ──────────────────────────────────────────────────────────────── */
+
+// export async function browse(filters, limit, offset) {
+//   return listingModel.browse(filters, limit, offset);
+// }
+
+// export async function getPublicById(id) {
+//   const listing = await listingModel.findPublicById(id);
+//   if (!listing) {
+//     throw new AppError({
+//       status: 404,
+//       code: 'listing.not_found',
+//       message: 'errors.listing.notFound',
+//     });
+//   }
+//   return listing;
+// }
+
+// /* ── Host ────────────────────────────────────────────────────────────────── */
+
+// export async function listOwn(userId, limit, offset) {
+//   const host = await hostModel.findByUserId(userId);
+//   if (!host) {
+//     throw new AppError({
+//       status: 403,
+//       code: 'host.not_registered',
+//       message: 'errors.forbidden',
+//     });
+//   }
+//   return listingModel.listByHost(host.id, limit, offset);
+// }
+
+// export async function createListing({ userId, data }) {
+//   const host = await hostModel.findByUserId(userId);
+//   if (!host) {
+//     throw new AppError({
+//       status: 403,
+//       code: 'host.not_registered',
+//       message: 'errors.forbidden',
+//     });
+//   }
+//   if (host.verification_status !== HOST_STATUS.VERIFIED) {
+//     throw new AppError({
+//       status: 403,
+//       code: 'host.not_verified',
+//       message: 'errors.forbidden',
+//       details: { verification_status: host.verification_status },
+//     });
+//   }
+//   if (host.status !== 'active') {
+//     throw new AppError({
+//       status: 403,
+//       code: 'host.suspended',
+//       message: 'errors.forbidden',
+//     });
+//   }
+
+//   const requiresApproval = await configService.getValue(
+//     'features.new_listings_require_approval'
+//   );
+
+//   const status = requiresApproval
+//     ? LISTING_STATUS.PENDING_APPROVAL
+//     : LISTING_STATUS.APPROVED;
+
+//   const created = await listingModel.create({
+//     ...data,
+//     host_id: host.id,
+//     status,
+//   });
+
+//   logger.info('[listing] created', {
+//     listingId: created.id,
+//     hostId: host.id,
+//     status,
+//   });
+
+//   return created;
+// }
+
+// export async function updateOwnListing({ userId, listingId, patch }) {
+//   const host = await hostModel.findByUserId(userId);
+//   if (!host) {
+//     throw new AppError({
+//       status: 403,
+//       code: 'host.not_registered',
+//       message: 'errors.forbidden',
+//     });
+//   }
+
+//   const existing = await listingModel.findById(listingId);
+//   if (!existing) {
+//     throw new AppError({
+//       status: 404,
+//       code: 'listing.not_found',
+//       message: 'errors.listing.notFound',
+//     });
+//   }
+
+//   if (existing.host_id !== host.id) {
+//     throw new AppError({
+//       status: 403,
+//       code: 'listing.not_owned',
+//       message: 'errors.forbidden',
+//     });
+//   }
+
+//   if (existing.status === LISTING_STATUS.SUSPENDED) {
+//     throw new AppError({
+//       status: 403,
+//       code: 'listing.suspended',
+//       message: 'errors.listing.suspended',
+//     });
+//   }
+
+//   const updated = await listingModel.update(listingId, patch);
+
+//   logger.info('[listing] updated', { listingId, hostId: host.id });
+//   return updated;
+// }
+
+// /* ── Admin ───────────────────────────────────────────────────────────────── */
+
+// export async function listAdmin({ filters, limit, offset }) {
+//   return listingModel.listAdmin(filters, limit, offset);
+// }
+
+// /**
+//  * Moderates a listing: approve / reject / suspend.
+//  *
+//  * Fires the appropriate host notification:
+//  *   - approve → notifyListingApproved
+//  *   - reject  → notifyListingRejected (with reason)
+//  *   - suspend → no notification (admin action, out-of-band for the host)
+//  *
+//  * The host user id is resolved from the listing row (host_user_id) — which
+//  * the model returns on findById.
+//  *
+//  * @param {object} params
+//  * @param {string} params.listingId
+//  * @param {'approve'|'reject'|'suspend'} params.action
+//  * @param {string|null} [params.reason]
+//  * @param {string} params.actorId
+//  * @param {string|null} [params.ip]
+//  * @param {string|null} [params.userAgent]
+//  * @returns {Promise<object>}
+//  */
+// export async function moderateListing({
+//   listingId,
+//   action,
+//   reason = null,
+//   actorId,
+//   ip = null,
+//   userAgent = null,
+// }) {
+//   const existing = await listingModel.findById(listingId);
+//   if (!existing) {
+//     throw new AppError({
+//       status: 404,
+//       code: 'listing.not_found',
+//       message: 'errors.listing.notFound',
+//     });
+//   }
+
+//   const statusMap = {
+//     approve: LISTING_STATUS.APPROVED,
+//     reject: LISTING_STATUS.REJECTED,
+//     suspend: LISTING_STATUS.SUSPENDED,
+//   };
+
+//   const targetStatus = statusMap[action];
+//   if (!targetStatus) {
+//     throw new AppError({
+//       status: 400,
+//       code: 'listing.invalid_action',
+//       message: 'errors.validation',
+//     });
+//   }
+
+//   if ((action === 'reject' || action === 'suspend') && (!reason || reason.trim().length < 3)) {
+//     throw new AppError({
+//       status: 400,
+//       code: 'listing.reason_required',
+//       message: 'validation.admin.reasonRequired',
+//     });
+//   }
+
+//   const updated = await listingModel.setStatus({
+//     id: listingId,
+//     status: targetStatus,
+//     reason: action === 'approve' ? null : reason,
+//   });
+
+//   await listingModel.recordApproval({
+//     listing_id: listingId,
+//     admin_id: actorId,
+//     action,
+//     reason: action === 'approve' ? null : reason,
+//   });
+
+//   await auditService.record({
+//     actorId,
+//     action:
+//       action === 'approve'
+//         ? AUDIT_ACTIONS.LISTING_APPROVE
+//         : action === 'reject'
+//           ? AUDIT_ACTIONS.LISTING_REJECT
+//           : AUDIT_ACTIONS.LISTING_SUSPEND,
+//     resourceType: AUDIT_RESOURCES.LISTING,
+//     resourceId: listingId,
+//     before: { status: existing.status },
+//     after: { status: targetStatus, reason },
+//     ip,
+//     userAgent,
+//   });
+
+//   /* Notify the host on approve / reject */
+//   try {
+//     const hostUserId = existing.host_user_id || existing.host_id || null;
+//     if (hostUserId) {
+//       const listingTitle = existing.title_en || 'your listing';
+
+//       if (action === 'approve') {
+//         await notificationService.notifyListingApproved({
+//           userId: hostUserId,
+//           listingTitle,
+//           listingId: existing.id,
+//         });
+//       } else if (action === 'reject') {
+//         await notificationService.notifyListingRejected({
+//           userId: hostUserId,
+//           listingTitle,
+//           listingId: existing.id,
+//           reason,
+//         });
+//       }
+//       /* suspend → no notification — suspension is an internal moderation
+//          action; the host sees the listing state change on their dashboard */
+//     }
+//   } catch (notifErr) {
+//     logger.warn('[listing] host notification failed', {
+//       error: notifErr?.message,
+//       listingId,
+//       action,
+//     });
+//   }
+
+//   logger.info('[listing] moderated', { listingId, action, actorId });
+//   return updated;
+// }
+
+// export default Object.freeze({
+//   browse,
+//   getPublicById,
+//   listOwn,
+//   createListing,
+//   updateOwnListing,
+//   listAdmin,
+//   moderateListing,
+// });
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /**
  * ─────────────────────────────────────────────────────────────────────────────
  * MAREFIYAYE API — Listing Service
  * Path: apps/api/src/services/listing.service.js
- *
- * Purpose:
- *   Business logic for public browse, host CRUD, admin moderation.
- *
- * Notification dispatch:
- *   - moderateListing → notify host on approve / reject with reason
- *   - createListing   → no notification (host acted on their own listing)
- *
- *   All notification calls are wrapped in try/catch — a notification failure
- *   must never abort the underlying moderation action.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -24,8 +323,6 @@ import { AUDIT_ACTIONS, AUDIT_RESOURCES } from '../config/constants.js';
 import { LISTING_STATUS, HOST_STATUS } from '@marefiyaye/shared/constants';
 import { AppError } from '../middleware/error.middleware.js';
 import { logger } from '../utils/logger.js';
-
-/* ── Public ──────────────────────────────────────────────────────────────── */
 
 export async function browse(filters, limit, offset) {
   return listingModel.browse(filters, limit, offset);
@@ -42,8 +339,6 @@ export async function getPublicById(id) {
   }
   return listing;
 }
-
-/* ── Host ────────────────────────────────────────────────────────────────── */
 
 export async function listOwn(userId, limit, offset) {
   const host = await hostModel.findByUserId(userId);
@@ -85,23 +380,12 @@ export async function createListing({ userId, data }) {
   const requiresApproval = await configService.getValue(
     'features.new_listings_require_approval'
   );
-
   const status = requiresApproval
     ? LISTING_STATUS.PENDING_APPROVAL
     : LISTING_STATUS.APPROVED;
 
-  const created = await listingModel.create({
-    ...data,
-    host_id: host.id,
-    status,
-  });
-
-  logger.info('[listing] created', {
-    listingId: created.id,
-    hostId: host.id,
-    status,
-  });
-
+  const created = await listingModel.create({ ...data, host_id: host.id, status });
+  logger.info('[listing] created', { listingId: created.id, hostId: host.id, status });
   return created;
 }
 
@@ -141,37 +425,14 @@ export async function updateOwnListing({ userId, listingId, patch }) {
   }
 
   const updated = await listingModel.update(listingId, patch);
-
   logger.info('[listing] updated', { listingId, hostId: host.id });
   return updated;
 }
-
-/* ── Admin ───────────────────────────────────────────────────────────────── */
 
 export async function listAdmin({ filters, limit, offset }) {
   return listingModel.listAdmin(filters, limit, offset);
 }
 
-/**
- * Moderates a listing: approve / reject / suspend.
- *
- * Fires the appropriate host notification:
- *   - approve → notifyListingApproved
- *   - reject  → notifyListingRejected (with reason)
- *   - suspend → no notification (admin action, out-of-band for the host)
- *
- * The host user id is resolved from the listing row (host_user_id) — which
- * the model returns on findById.
- *
- * @param {object} params
- * @param {string} params.listingId
- * @param {'approve'|'reject'|'suspend'} params.action
- * @param {string|null} [params.reason]
- * @param {string} params.actorId
- * @param {string|null} [params.ip]
- * @param {string|null} [params.userAgent]
- * @returns {Promise<object>}
- */
 export async function moderateListing({
   listingId,
   action,
@@ -241,12 +502,10 @@ export async function moderateListing({
     userAgent,
   });
 
-  /* Notify the host on approve / reject */
   try {
     const hostUserId = existing.host_user_id || existing.host_id || null;
     if (hostUserId) {
       const listingTitle = existing.title_en || 'your listing';
-
       if (action === 'approve') {
         await notificationService.notifyListingApproved({
           userId: hostUserId,
@@ -261,8 +520,6 @@ export async function moderateListing({
           reason,
         });
       }
-      /* suspend → no notification — suspension is an internal moderation
-         action; the host sees the listing state change on their dashboard */
     }
   } catch (notifErr) {
     logger.warn('[listing] host notification failed', {
@@ -276,6 +533,76 @@ export async function moderateListing({
   return updated;
 }
 
+/**
+ * Admin God-mode full edit. Accepts any subset of the admin-editable fields
+ * (title/description, location, rates, images, amenities, status, stay_type,
+ * host reassignment). Writes a single audit row with before/after snapshots.
+ *
+ * @param {object} params
+ * @param {string} params.listingId
+ * @param {object} params.patch
+ * @param {string} params.actorId
+ * @param {string|null} [params.ip]
+ * @param {string|null} [params.userAgent]
+ * @returns {Promise<object>}
+ */
+export async function adminUpdateListing({
+  listingId,
+  patch,
+  actorId,
+  ip = null,
+  userAgent = null,
+}) {
+  const existing = await listingModel.findById(listingId);
+  if (!existing) {
+    throw new AppError({
+      status: 404,
+      code: 'listing.not_found',
+      message: 'errors.listing.notFound',
+    });
+  }
+
+  const updated = await listingModel.adminUpdate(listingId, patch);
+
+  await auditService.record({
+    actorId,
+    action: AUDIT_ACTIONS.LISTING_UPDATE,
+    resourceType: AUDIT_RESOURCES.LISTING,
+    resourceId: listingId,
+    before: pickListingSnapshot(existing),
+    after: pickListingSnapshot(updated),
+    ip,
+    userAgent,
+  });
+
+  logger.info('[listing] admin edit', { listingId, actorId });
+  return updated;
+}
+
+function pickListingSnapshot(row) {
+  if (!row) return null;
+  return {
+    title_en: row.title_en,
+    title_am: row.title_am,
+    city: row.city,
+    subcity: row.subcity,
+    city_code: row.city_code,
+    subcity_code: row.subcity_code,
+    region_code: row.region_code,
+    property_type: row.property_type,
+    bedrooms: row.bedrooms,
+    bathrooms: row.bathrooms,
+    max_guests: row.max_guests,
+    short_rate: row.short_rate,
+    long_rate: row.long_rate,
+    stay_type: row.stay_type,
+    status: row.status,
+    is_verified: row.is_verified,
+    host_id: row.host_id,
+    amenities: row.amenities,
+  };
+}
+
 export default Object.freeze({
   browse,
   getPublicById,
@@ -284,4 +611,5 @@ export default Object.freeze({
   updateOwnListing,
   listAdmin,
   moderateListing,
+  adminUpdateListing,
 });

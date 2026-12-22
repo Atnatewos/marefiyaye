@@ -2,9 +2,6 @@
  * ─────────────────────────────────────────────────────────────────────────────
  * MAREFIYAYE API — Bookings Controller
  * Path: apps/api/src/controllers/bookings.controller.js
- *
- * Purpose:
- *   HTTP glue for guest + admin booking endpoints.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -12,10 +9,6 @@ import { ok, created } from '../utils/response.js';
 import bookingService from '../services/booking.service.js';
 import { PAGINATION_LIMITS } from '../config/constants.js';
 
-/**
- * @param {import('express').Request} req
- * @returns {{ limit: number, offset: number, page: number }}
- */
 function readPagination(req) {
   const page = Math.max(
     PAGINATION_LIMITS.MIN_PAGE,
@@ -33,17 +26,11 @@ function readPagination(req) {
 
 /* ── Guest ───────────────────────────────────────────────────────────────── */
 
-/**
- * POST /api/v1/bookings/quote
- */
 export async function quoteHandler(req, res) {
   const quote = await bookingService.quote(req.body);
   return ok(res, { quote });
 }
 
-/**
- * POST /api/v1/bookings
- */
 export async function createHandler(req, res) {
   const { booking, quote } = await bookingService.createBooking({
     guestId: req.user.id,
@@ -52,17 +39,11 @@ export async function createHandler(req, res) {
   return created(res, { booking, quote });
 }
 
-/**
- * GET /api/v1/bookings/:id
- */
 export async function getGuestHandler(req, res) {
   const booking = await bookingService.getByIdForGuest(req.params.id, req.user.id);
   return ok(res, { booking });
 }
 
-/**
- * GET /api/v1/me/bookings
- */
 export async function listGuestHandler(req, res) {
   const { limit, offset, page } = readPagination(req);
   const { rows, total } = await bookingService.listGuestBookings({
@@ -80,9 +61,6 @@ export async function listGuestHandler(req, res) {
 
 /* ── Admin ───────────────────────────────────────────────────────────────── */
 
-/**
- * GET /api/v1/admin/bookings
- */
 export async function listAdminHandler(req, res) {
   const { limit, offset, page } = readPagination(req);
   const filters = {
@@ -102,9 +80,11 @@ export async function listAdminHandler(req, res) {
   );
 }
 
-/**
- * PATCH /api/v1/admin/bookings/:id/status
- */
+export async function adminDetailHandler(req, res) {
+  const booking = await bookingService.getByIdForAdmin(req.params.id);
+  return ok(res, { booking });
+}
+
 export async function setStatusAdminHandler(req, res) {
   const booking = await bookingService.setStatusByAdmin({
     bookingId: req.params.id,
@@ -121,5 +101,6 @@ export default Object.freeze({
   getGuestHandler,
   listGuestHandler,
   listAdminHandler,
+  adminDetailHandler,
   setStatusAdminHandler,
 });

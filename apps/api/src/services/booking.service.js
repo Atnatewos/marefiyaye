@@ -21,8 +21,7 @@
  *
  * Notification contract:
  *   Every notification call is wrapped in try/catch — a notification failure
- *   must never abort the underlying booking operation. The logger records the
- *   failure for diagnostic review.
+ *   must never abort the underlying booking operation.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -37,21 +36,10 @@ import { logger } from '../utils/logger.js';
 
 /* ── Constants ───────────────────────────────────────────────────────────── */
 
-/**
- * Postgres exclusion-constraint violation code.
- * @see https://www.postgresql.org/docs/current/errcodes-appendix.html
- */
 const PG_EXCLUSION_VIOLATION = '23P01';
 
 /* ── Helpers ─────────────────────────────────────────────────────────────── */
 
-/**
- * Computes whole days between two dates (>= 1).
- *
- * @param {string|Date} checkIn
- * @param {string|Date} checkOut
- * @returns {number}
- */
 function nightsBetween(checkIn, checkOut) {
   const a = dayjs(checkIn);
   const b = dayjs(checkOut);
@@ -59,14 +47,6 @@ function nightsBetween(checkIn, checkOut) {
   return diff > 0 ? diff : 0;
 }
 
-/**
- * Validates the requested rental window against platform + listing limits.
- *
- * @param {object} params
- * @param {object} params.listing
- * @param {object} params.quote
- * @throws {AppError}
- */
 async function assertQuoteIsValid({ listing, quote }) {
   const minNights = await configService.getValue('booking.min_nights');
   const maxNights = await configService.getValue('booking.max_nights');
@@ -128,15 +108,6 @@ async function assertQuoteIsValid({ listing, quote }) {
   }
 }
 
-/**
- * Computes the full price breakdown for a quote WITHOUT writing to DB.
- * Shared between the public quote endpoint and the booking creation flow.
- *
- * @param {object} params
- * @param {object} params.listing
- * @param {object} params.quote
- * @returns {Promise<object>}
- */
 async function computeQuote({ listing, quote }) {
   await assertQuoteIsValid({ listing, quote });
 
@@ -163,8 +134,6 @@ async function computeQuote({ listing, quote }) {
       override: listing.commission_override,
     });
 
-  /* Service fee is currently folded into commission — kept separate for
-     transparency so the client can show it. */
   const serviceFee = commissionAmount;
 
   const total = subtotal + Number(cleaningFee) + Number(serviceFee);
@@ -183,15 +152,8 @@ async function computeQuote({ listing, quote }) {
   };
 }
 
-/* ── Public Quote (no DB write) ──────────────────────────────────────────── */
+/* ── Public Quote ────────────────────────────────────────────────────────── */
 
-/**
- * Returns a price breakdown for a prospective booking. Used by the frontend
- * to show the widget calculation before the guest commits.
- *
- * @param {object} quote  — { listing_id, rent_mode, check_in, check_out, months, guests }
- * @returns {Promise<object>}
- */
 export async function quote(quote) {
   const listing = await listingModel.findPublicById(quote.listing_id);
   if (!listing) {
@@ -207,21 +169,6 @@ export async function quote(quote) {
 
 /* ── Create Booking ──────────────────────────────────────────────────────── */
 
-/**
- * Creates a booking in `pending_payment` state. Commission is frozen on the
- * row for historical accuracy.
- *
- * Translates the Postgres exclusion-constraint violation (code 23P01) into
- * a `booking.dates_unavailable` AppError so the client gets a clean 409.
- *
- * Fires `notificationService.notifyBookingCreated` to the host after
- * the row commits.
- *
- * @param {object} params
- * @param {string} params.guestId
- * @param {object} params.quote
- * @returns {Promise<object>}
- */
 export async function createBooking({ guestId, quote: input }) {
   const listing = await listingModel.findPublicById(input.listing_id);
   if (!listing) {
@@ -255,7 +202,6 @@ export async function createBooking({ guestId, quote: input }) {
       status: 'pending_payment',
     });
   } catch (err) {
-    /* Exclusion constraint violation — dates are already booked */
     if (err.code === PG_EXCLUSION_VIOLATION) {
       logger.warn('[booking] dates unavailable (race)', {
         listingId: listing.id,
@@ -278,7 +224,6 @@ export async function createBooking({ guestId, quote: input }) {
     payload: { quote: computed },
   });
 
-  /* Notify the host — try/catch so a failure never aborts the booking */
   try {
     const hostUserId = listing.host_user_id || listing.host_id || null;
     if (hostUserId) {
@@ -307,11 +252,6 @@ export async function createBooking({ guestId, quote: input }) {
 
 /* ── Reads ───────────────────────────────────────────────────────────────── */
 
-/**
- * @param {string} id
- * @param {string} guestId
- * @returns {Promise<object>}
- */
 export async function getByIdForGuest(id, guestId) {
   const booking = await bookingModel.findById(id);
   if (!booking || booking.guest_id !== guestId) {
@@ -325,37 +265,30 @@ export async function getByIdForGuest(id, guestId) {
 }
 
 /**
- * @param {object} params
- * @returns {Promise<{ rows: object[], total: number }>}
+ * Admin read — returns the full booking regardless of ownership.
  */
+export async function getByIdForAdmin(id) {
+  const booking = await bookingModel.findById(id);
+  if (!booking) {
+    throw new AppError({
+      status: 404,
+      code: 'booking.not_found',
+      message: 'errors.booking.notFound',
+    });
+  }
+  return booking;
+}
+
 export async function listGuestBookings({ guestId, status, limit, offset }) {
   return bookingModel.listByGuest({ guest_id: guestId, status, limit, offset });
 }
 
-/**
- * @param {object} params
- * @returns {Promise<{ rows: object[], total: number }>}
- */
 export async function listAdminBookings({ filters, limit, offset }) {
   return bookingModel.listAdmin(filters, limit, offset);
 }
 
-/* ── Admin: Force status change (e.g. cancel, complete) ──────────────────── */
+/* ── Admin: Force status change ──────────────────────────────────────────── */
 
-/**
- * Forces a booking status transition and fires the appropriate guest
- * notification. Status-specific:
- *   - confirmed  → notifyBookingConfirmed
- *   - cancelled  → notifyBookingCancelled (with reason)
- *   - completed  → notifyBookingCompleted
- *
- * @param {object} params
- * @param {string} params.bookingId
- * @param {string} params.status
- * @param {string|null} [params.reason]
- * @param {string} params.actorId
- * @returns {Promise<object>}
- */
 export async function setStatusByAdmin({ bookingId, status, reason = null, actorId }) {
   const updated = await bookingModel.setStatus({
     id: bookingId,
@@ -374,7 +307,6 @@ export async function setStatusByAdmin({ bookingId, status, reason = null, actor
     });
   }
 
-  /* Notify the guest about the status change */
   try {
     const listingTitle = updated.listing_title_en || 'your booking';
     const guestId = updated.guest_id || null;
@@ -417,6 +349,7 @@ export default Object.freeze({
   quote,
   createBooking,
   getByIdForGuest,
+  getByIdForAdmin,
   listGuestBookings,
   listAdminBookings,
   setStatusByAdmin,
