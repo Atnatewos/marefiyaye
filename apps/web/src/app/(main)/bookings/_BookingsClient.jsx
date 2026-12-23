@@ -5,12 +5,13 @@
  *
  * Purpose:
  *   Renders the guest bookings list with filter tabs.
- * ─────────────────────────────────────────────────────────────────────────────
- */
-
-/**
- * MAREFIYAYE WEB — Bookings Client
- * Path: apps/web/src/app/(main)/bookings/_BookingsClient.jsx
+ *
+ * Optimistic cancel:
+ *   When a `BookingCard` cancels a pending_payment booking, the parent
+ *   updates its local booking array — flipping the cancelled row's status
+ *   to `cancelled` so the card re-renders with the "Cancelled" badge and
+ *   the Cancel button disappears. The server-side call already succeeded,
+ *   so this is purely a UI refresh — no refetch needed.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -38,11 +39,26 @@ const FILTERS = [
 export default function BookingsClient({ bookings = [] }) {
   const { t } = useI18n();
   const [filter, setFilter] = useState('all');
+  const [rows, setRows] = useState(bookings);
 
   const filtered = useMemo(() => {
-    if (filter === 'all') return bookings;
-    return bookings.filter((b) => b.status === filter);
-  }, [bookings, filter]);
+    if (filter === 'all') return rows;
+    return rows.filter((b) => b.status === filter);
+  }, [rows, filter]);
+
+  /**
+   * Optimistic update after a successful cancel — flips the row's status
+   * to `cancelled` so the badge + button reflect the new state.
+   */
+  const handleCancelled = (cancelledBooking) => {
+    setRows((prev) =>
+      prev.map((b) =>
+        b.id === cancelledBooking.id
+          ? { ...b, status: 'cancelled', cancellation_reason: 'Cancelled by guest' }
+          : b
+      )
+    );
+  };
 
   return (
     <>
@@ -55,7 +71,7 @@ export default function BookingsClient({ bookings = [] }) {
               {t('common.nav.bookings')}
             </h1>
             <p className="text-sm text-muted mt-1">
-              {bookings.length} {bookings.length === 1 ? 'booking' : 'bookings'}
+              {rows.length} {rows.length === 1 ? 'booking' : 'bookings'}
             </p>
           </div>
 
@@ -63,8 +79,8 @@ export default function BookingsClient({ bookings = [] }) {
             {FILTERS.map((f) => {
               const count =
                 f.key === 'all'
-                  ? bookings.length
-                  : bookings.filter((b) => b.status === f.key).length;
+                  ? rows.length
+                  : rows.filter((b) => b.status === f.key).length;
               return (
                 <button
                   key={f.key}
@@ -87,16 +103,16 @@ export default function BookingsClient({ bookings = [] }) {
             <div className="text-center py-16">
               <Calendar className="w-12 h-12 text-neutral-300 dark:text-neutral-700 mx-auto mb-3" />
               <h3 className="text-base font-bold text-fg">
-                {bookings.length === 0
+                {rows.length === 0
                   ? t('bookings.empty.title')
                   : t('bookings.empty.filtered')}
               </h3>
               <p className="text-xs text-muted mt-1 max-w-sm mx-auto">
-                {bookings.length === 0
+                {rows.length === 0
                   ? t('bookings.empty.subtitle')
                   : t('bookings.empty.filteredSubtitle')}
               </p>
-              {bookings.length === 0 && (
+              {rows.length === 0 && (
                 <Button
                   variant="primary"
                   size="md"
@@ -111,7 +127,11 @@ export default function BookingsClient({ bookings = [] }) {
           ) : (
             <div className="space-y-3">
               {filtered.map((booking) => (
-                <BookingCard key={booking.id} booking={booking} />
+                <BookingCard
+                  key={booking.id}
+                  booking={booking}
+                  onCancelled={handleCancelled}
+                />
               ))}
             </div>
           )}

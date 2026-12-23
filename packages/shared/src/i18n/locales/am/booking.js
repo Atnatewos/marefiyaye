@@ -3,6 +3,7 @@
  * Path: packages/shared/src/i18n/locales/am/booking.js
  * Scope: booking widget, price breakdown, payment modal, calendar strings.
  */
+
 export default {
   booking: {
     calendar: {
@@ -42,7 +43,8 @@ export default {
     payment: {
       gatewayTitle: 'የአካባቢ ክፍያ መግቢያ',
       manualBankTitle: 'በእጅ የባንክ ዝውውር',
-      manualBankSubtitle: 'ጠቅላላ መጠኑን ያስተላልፉ እና የክፍያ ደረሰኝዎን ወይም ስክሪንሾትዎን ይስቀሉ።',
+      manualBankSubtitle:
+        'ጠቅላላ መጠኑን ያስተላልፉ እና የክፍያ ደረሰኝዎን ወይም ስክሪንሾትዎን ይስቀሉ።',
       bookingTotal: 'የቦታ ማስያዣ ጠቅላላ',
       step1: '1. ባንክ ይምረጡ እና ገንዘብ ያስተላልፉ',
       step2: '2. የግብይት መለያ ቁጥር / ማስታወሻ',
@@ -50,10 +52,26 @@ export default {
       uploadHint: 'የደረሰኝ ምስል ለመስቀል ይጫኑ ወይም ይንኩ',
       uploadFormats: 'PNG፣ JPG ወይም WEBP (ቢበዛ {max}MB)',
       uploadAttached: 'ስክሪንሾት ተያይዟል',
+      referencePlaceholder: 'e.g. FT24098XXXXX',
       confirmCta: 'የክፍያ ማስረጃ አረጋግጥ',
       submitted: 'የክፍያ ማስረጃ ገብቷል! ግብይትን በማረጋገጥ ላይ…',
       copySuccess: '{value} ወደ ቅንጥብ ሰሌዳ ተቀድቷል',
       amountLabel: '{amount} ብር',
+
+      /* Soft-hold expiry — countdown + expired-state copy */
+      holdCountdown: 'በ{time} ውስጥ ክፍያውን ያጠናቅቁ',
+      holdExpiredTitle: 'የክፍያ ጊዜው አልፏል',
+      holdExpiredDesc:
+        'ቦታ ማስያዙ ወደ አስተናጋጁ ተመላሽ ተደርጓል። በአዲስ ቀናት እንደገና ለማስያዝ እንደገና ይፈልጉ።',
+      holdExpired: 'የክፍያ ጊዜው አልፏል — እባክዎ እንደገና ያስይዙ',
+      bookAgain: 'እንደገና ያስይዙ',
+    },
+    activeHold: {
+      title: 'ያልተከፈለ ቦታ ማስያዝ አለዎት',
+      desc: 'ሌላ ንብረት ከማስያዝ በፊት ክፍያውን ያጠናቅቁ ወይም ይሰርዙ።',
+      complete: 'ክፍያ ያጠናቅቁ',
+      cancelAndBook: 'ሰርዝ እና ይህን ያስይዙ',
+      cancelled: 'ቦታ ማስያዙ ተሰርዟል — አሁን ይህን ንብረት ማስያዝ ይችላሉ።',
     },
     confirmed: {
       title: 'ቦታ ማስያዣ ተረጋግጧል',
@@ -99,9 +117,11 @@ export default {
     detail: {
       title: 'የቦታ ማስያዣ ዝርዝሮች',
       awaitingPayment: 'ክፍያዎን በመጠባበቅ ላይ',
-      awaitingPaymentDesc: 'የባንክ ዝውውሩን ያጠናቅቁ እና ይህን ቦታ ማስያዣ ለማረጋገጥ ደረሰኝዎን ያስገቡ።',
+      awaitingPaymentDesc:
+        'የባንክ ዝውውሩን ያጠናቅቁ እና ይህን ቦታ ማስያዣ ለማረጋገጥ ደረሰኝዎን ያስገቡ።',
       awaitingReview: 'ክፍያ ገብቷል — በግምገማ ላይ',
-      awaitingReviewDesc: 'ቡድናችን ደረሰኝዎን በማረጋገጥ ላይ ነው። ይህ አብዛኛውን ጊዜ ጥቂት ደቂቃዎችን ይወስዳል።',
+      awaitingReviewDesc:
+        'ቡድናችን ደረሰኝዎን በማረጋገጥ ላይ ነው። ይህ አብዛኛውን ጊዜ ጥቂት ደቂቃዎችን ይወስዳል።',
       viewListing: 'ዝርዝሩን ይመልከቱ',
       checkIn: 'መግቢያ',
       checkOut: 'መውጫ',
@@ -109,6 +129,14 @@ export default {
       payTitle: 'ክፍያዎን ያጠናቅቁ',
       payDesc: 'ጠቅላላ መጠኑን ከባንክ ሂሳቦቻችን ወደ አንዱ ያስተላልፉ እና ደረሰኝዎን ይስቀሉ።',
       payCta: 'ክፍያ አጠናቅቅ',
+    },
+    cancel: {
+      pendingCta: 'ቦታ ማስያዙን ሰርዝ',
+      pendingTitle: 'ይህን ቦታ ማስያዝ ይሰርዙ?',
+      pendingDesc:
+        'ቦታ ማስያዙ ወዲያውኑ ይለቀቃል እና ቀናቱ ለሌሎች እንግዶች ይገኛሉ።',
+      pendingConfirm: 'ቦታ ማስያዙን ሰርዝ',
+      success: 'ቦታ ማስያዙ ተሰርዟል',
     },
   },
 
@@ -127,7 +155,35 @@ export default {
       verifiedTitle: 'እርስዎ የተረጋገጠ አስተናጋጅ ነዎት',
       verifiedDesc: 'ከዚህ ዝርዝሮችን መፍጠር እና ማስተዳደር ይችላሉ።',
       pendingTitle: 'ማረጋገጫ በመጠባበቅ ላይ',
-      pendingDesc: 'የአስተናጋጅ መገለጫዎ በግምገማ ላይ ነው። አስተዳዳሪ ሂሳብዎን ካረጋገጠ በኋላ ንብረቶችን መዘርዘር ይችላሉ።',
+      pendingDesc:
+        'የአስተናጋጅ መገለጫዎ በግምገማ ላይ ነው። አስተዳዳሪ ሂሳብዎን ካረጋገጠ በኋላ ንብረቶችን መዘርዘር ይችላሉ።',
+    },
+    roomManager: {
+      title: 'ክፍሎች',
+      subtitle: '{count} ክፍል(ዎች) ተዋቅረዋል',
+      add: 'ክፍል ጨምር',
+      edit: 'አስተካክል',
+      delete: 'ሰርዝ',
+      saved: 'ክፍል ተቀምጧል',
+      deleted: 'ክፍል ተወግዷል',
+      empty: 'እስካሁን ክፍሎች የሉም',
+      emptyDesc:
+        'ይህን ዝርዝር በክፍል ለማስያዝ የመጀመሪያ ክፍልዎን ያክሉ።',
+      active: 'ንቁ',
+      inactive: 'ያልተንቀሳቀሰ',
+      deleteConfirmTitle: 'ይህን ክፍል ይሰርዙ?',
+      deleteConfirmDesc: '"{title}" ከዚህ ዝርዝር ያስወግዱ። ያሉት ቦታ ማስያዞች ይቀራሉ።',
+      fieldTitleEn: 'የክፍል ስም (እንግሊዝኛ)',
+      fieldTitleAm: 'የክፍል ስም (አማርኛ)',
+      fieldDescriptionEn: 'መግለጫ',
+      fieldNightlyRate: 'የሌሊት ዋጋ (ብር)',
+      fieldMonthlyRate: 'የወር ዋጋ (ብር)',
+      fieldMaxGuests: 'ከፍተኛ እንግዶች',
+      fieldBedrooms: 'መኝታ ቤቶች',
+      fieldBathrooms: 'የመታጠቢያ ቤቶች',
+      fieldActive: 'ንቁ',
+      fieldCategory: 'የክፍል ምድብ',
+      fieldCategoryPlaceholder: 'ምድብ የለም',
     },
     listings: {
       new: 'አዲስ ዝርዝር ፍጠር',
@@ -182,6 +238,12 @@ export default {
       dropAnywhere: 'ፎቶዎችን ለመጨመር በማንኛውም ቦታ ጣሉ',
       confirmTitle: 'ይህን ዝርዝር ማሳተም ይፈልጋሉ?',
       confirmDesc: '"{title}" ለአስተዳዳሪ ግምገማ ይቀርባል። ከመጽደቁ በፊት ማስተካከል ይችላሉ።',
+
+      bookingModelWholeBadge: 'ሙሉ ንብረት — አንድ ቦታ ማስያዣ',
+      bookingModelPerUnitBadge: 'በክፍል — ክፍሎች በቅርቡ ይመጣሉ',
+      bookingModelPerUnitHint:
+        'ብዙ ክፍሎች ያሉት ንብረት እየፈጠሩ ነው። የክፍል ደረጃ ዋጋ እና የተገኝነት አስተዳደር ከተፈቀደ በኋላ ይነቃል። ለአሁኑ እንግዶች ከላይ ባሉት ዋጋዎች ያስይዛሉ።',
+
       field: {
         titleEn: 'አርዕስት (እንግሊዝኛ)',
         titleAm: 'አርዕስት (አማርኛ)',

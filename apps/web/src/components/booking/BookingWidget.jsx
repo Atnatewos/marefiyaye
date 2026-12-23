@@ -20,6 +20,29 @@
  *   `hideRateHeader` to `true` so the widget skips its own top line —
  *   otherwise the guest sees the rate twice. Default `false` (desktop
  *   right-column widget keeps its header).
+ *
+ * Single active hold — the intercept:
+ *   A guest can hold AT MOST ONE `pending_payment` booking at a time.
+ *   On mount (when authenticated), this widget fetches the guest's active
+ *   hold via `GET /me/bookings?status=pending_payment&limit=1`. If a hold
+ *   exists, the Reserve CTA is replaced by an intercept card:
+ *     "You have an unpaid reservation — Complete payment or Cancel &
+ *      book this instead"
+ *   The intercept is *informational* — the date picker and guest picker
+ *   stay fully functional so the guest can explore this listing while
+ *   deciding. The actual Reserve call is guarded both client-side (the
+ *   intercept replaces the CTA) and server-side (the service pre-check +
+ *   DB unique index enforce the invariant authoritatively).
+ *
+ *   If a race condition slips through (e.g. another tab of the same guest
+ *   created a hold between fetch and click), the server returns
+ *   409 booking.active_hold_exists with `details.bookingId` — the widget
+ *   catches it and surfaces the same intercept card.
+ *
+ *   "Cancel & book this instead":
+ *     1. POST /bookings/:activeId/cancel — releases the old hold
+ *     2. Clear local activeHold state
+ *     3. Re-run handleReserve with the current date/guest pick
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -27,7 +50,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
-import { ChevronDown, CreditCard } from 'lucide-react';
+import {
+  ChevronDown, CreditCard, AlertTriangle, Clock,
+} from 'lucide-react';
 import { useI18n } from '../../hooks/useI18n.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -68,8 +93,40 @@ export default function BookingWidget({
   const [showPayment, setShowPayment] = useState(false);
   const [createdBooking, setCreatedBooking] = useState(null);
 
+  /**
+   * The guest's currently active `pending_payment` booking (if any).
+   * `null` when there's no live hold. Set either by the mount fetch or
+   * by catching a 409 booking.active_hold_exists from POST /bookings.
+   */
+  const [activeHold, setActiveHold] = useState(null);
+  const [cancellingHold, setCancellingHold] = useState(false);
+
   const guestRef = useRef(null);
   const calendarRef = useRef(null);
+
+  /* ── Fetch active hold on mount (when authenticated) ── */
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setActiveHold(null);
+      return undefined;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await api.get(
+          '/me/bookings?status=pending_payment&limit=1'
+        );
+        const rows = Array.isArray(data?.bookings) ? data.bookings : [];
+        if (!cancelled) setActiveHold(rows[0] || null);
+      } catch {
+        /* Silent — the server-side guard is authoritative. */
+        if (!cancelled) setActiveHold(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
 
   /* Rate source — unit if per_unit + selected, else listing */
   const rate =
@@ -159,6 +216,51 @@ export default function BookingWidget({
     !!quote &&
     (!isPerUnit || !!selectedUnitId);
 
+  /**
+   * Builds the create-booking payload from current widget state. Extracted
+   * so both `handleReserve` and `handleCancelHoldAndReserve` share one
+   * source of truth.
+   */
+  const buildBookingPayload = () => {
+    const payload = {
+      listing_id: listing.id,
+      rent_mode: mode,
+      check_in: dayjs(checkIn).format('YYYY-MM-DD'),
+      check_out: dayjs(checkOut).format('YYYY-MM-DD'),
+      guests,
+    };
+    if (mode === 'long') payload.months = monthsForLong;
+    if (isPerUnit && selectedUnitId) payload.unit_id = selectedUnitId;
+    return payload;
+  };
+
+  /**
+   * Core reserve path — called by both the primary Reserve button and by
+   * "Cancel & book this instead" after cancelling the old hold. Throws
+   * nothing; catches errors into toasts + intercept state.
+   */
+  const performReserve = async () => {
+    try {
+      const { data } = await api.post('/bookings', buildBookingPayload());
+      setCreatedBooking(data.booking);
+      setShowPayment(true);
+    } catch (err) {
+      /* Server-side single-hold guard tripped (race with another tab) —
+         surface the same intercept card with the competing hold. */
+      if (err?.code === 'booking.active_hold_exists' && err?.details) {
+        const d = err.details;
+        setActiveHold({
+          id: d.bookingId,
+          code: d.bookingCode,
+          hold_expires_at: d.holdExpiresAt,
+          listing_title_en: d.listingTitleEn,
+        });
+        return;
+      }
+      toast.error(err.message || 'Could not create booking');
+    }
+  };
+
   const handleReserve = async () => {
     if (!isAuthenticated) {
       toast.info('Please log in to book');
@@ -173,25 +275,43 @@ export default function BookingWidget({
       }
       return;
     }
+    await performReserve();
+  };
 
-    const payload = {
-      listing_id: listing.id,
-      rent_mode: mode,
-      check_in: dayjs(checkIn).format('YYYY-MM-DD'),
-      check_out: dayjs(checkOut).format('YYYY-MM-DD'),
-      guests,
-    };
-    if (mode === 'long') payload.months = monthsForLong;
-    if (isPerUnit && selectedUnitId) payload.unit_id = selectedUnitId;
-
+  /**
+   * "Cancel & book this instead" — cancels the guest's active hold, clears
+   * the intercept, then re-fires the reserve with the current selection.
+   */
+  const handleCancelHoldAndReserve = async () => {
+    if (!activeHold?.id) return;
+    setCancellingHold(true);
     try {
-      const { data } = await api.post('/bookings', payload);
-      setCreatedBooking(data.booking);
-      setShowPayment(true);
+      await api.post(`/bookings/${activeHold.id}/cancel`, {});
+      setActiveHold(null);
+      toast.success(t('booking.activeHold.cancelled'));
+      /* Re-run the reserve with the guest's current pick. */
+      await performReserve();
     } catch (err) {
-      toast.error(err.message || 'Could not create booking');
+      toast.error(err.message || t('errors.generic'));
+    } finally {
+      setCancellingHold(false);
     }
   };
+
+  const handleGoToActiveHold = () => {
+    if (activeHold?.id) router.push(`/bookings/${activeHold.id}`);
+  };
+
+  /* Format a live countdown if the active hold carries one. */
+  const activeHoldCountdown = (() => {
+    if (!activeHold?.hold_expires_at) return null;
+    const ms = new Date(activeHold.hold_expires_at).getTime() - Date.now();
+    if (Number.isNaN(ms) || ms <= 0) return null;
+    const totalSec = Math.floor(ms / 1000);
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  })();
 
   return (
     <>
@@ -220,6 +340,64 @@ export default function BookingWidget({
               {t('listings.detail.chooseRoomHint', { count: units.length })}
             </div>
           )}
+
+          {/* Active hold intercept — replaces the Reserve CTA */}
+          {activeHold ? (
+            <div className="p-4 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 space-y-3">
+              <div className="flex items-start gap-2">
+                <AlertTriangle
+                  className="w-5 h-5 text-amber-700 dark:text-amber-300 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-amber-900 dark:text-amber-100">
+                    {t('booking.activeHold.title')}
+                  </p>
+                  <p className="text-xs text-amber-800 dark:text-amber-200 mt-1">
+                    {t('booking.activeHold.desc')}
+                  </p>
+                  {activeHold.listing_title_en && (
+                    <p className="text-xs font-semibold text-amber-900 dark:text-amber-100 mt-1 truncate">
+                      {activeHold.listing_title_en}
+                      {activeHold.code ? ` · ${activeHold.code}` : ''}
+                    </p>
+                  )}
+                </div>
+                {activeHoldCountdown && (
+                  <div className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-200/60 dark:bg-amber-900/60 shrink-0">
+                    <Clock
+                      className="w-3 h-3 text-amber-800 dark:text-amber-200"
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs font-extrabold text-amber-900 dark:text-amber-100 tabular-nums">
+                      {activeHoldCountdown}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-2">
+                <Button
+                  variant="primary"
+                  size="md"
+                  fullWidth
+                  leftIcon={CreditCard}
+                  onClick={handleGoToActiveHold}
+                >
+                  {t('booking.activeHold.complete')}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="md"
+                  fullWidth
+                  loading={cancellingHold}
+                  onClick={handleCancelHoldAndReserve}
+                >
+                  {t('booking.activeHold.cancelAndBook')}
+                </Button>
+              </div>
+            </div>
+          ) : null}
 
           {/* Mode tabs */}
           <div className="grid grid-cols-2 gap-1 p-1 bg-neutral-100 dark:bg-neutral-800 rounded-md text-xs font-bold text-center">
@@ -318,16 +496,19 @@ export default function BookingWidget({
             </div>
           )}
 
-          <Button
-            variant="primary"
-            size="lg"
-            fullWidth
-            onClick={handleReserve}
-            disabled={loading || !canReserve}
-            leftIcon={CreditCard}
-          >
-            {t('listings.widget.reserveCta')}
-          </Button>
+          {/* Reserve CTA — hidden while the intercept card is showing */}
+          {!activeHold && (
+            <Button
+              variant="primary"
+              size="lg"
+              fullWidth
+              onClick={handleReserve}
+              disabled={loading || !canReserve}
+              leftIcon={CreditCard}
+            >
+              {t('listings.widget.reserveCta')}
+            </Button>
+          )}
 
           <p className="text-xs text-muted text-center">
             {t('listings.widget.paymentNote')}

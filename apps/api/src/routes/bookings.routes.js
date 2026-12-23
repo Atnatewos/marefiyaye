@@ -5,7 +5,8 @@
  *
  * Purpose:
  *   Three routers:
- *     - guestRouter  → /bookings/quote, /bookings, /bookings/:id, /me/bookings
+ *     - guestRouter  → /bookings/quote, /bookings, /bookings/:id,
+ *                      /bookings/:id/cancel, /me/bookings
  *     - adminRouter  → /admin/bookings + detail + status change
  * ─────────────────────────────────────────────────────────────────────────────
  */
@@ -49,6 +50,17 @@ guestRouter.post(
 );
 
 guestRouter.get('/:id', requireAuth, asyncHandler(controller.getGuestHandler));
+
+/**
+ * Guest cancels their own pending_payment booking. Body is optional:
+ * { reason?: string }. No schema validation required — the service
+ * validates status; reason is trimmed + bounded inside the service.
+ */
+guestRouter.post(
+  '/:id/cancel',
+  requireAuth,
+  asyncHandler(controller.cancelGuestHandler)
+);
 
 /* ── Me ──────────────────────────────────────────────────────────────────── */
 

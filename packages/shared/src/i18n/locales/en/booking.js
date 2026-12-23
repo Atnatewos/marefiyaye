@@ -3,11 +3,6 @@
  * Path: packages/shared/src/i18n/locales/en/booking.js
  * Scope: booking widget, price breakdown, payment modal, calendar strings,
  * host dashboard, and the listing-creation form (host.newListing.*).
- *
- * New in this batch (Option C):
- *   - host.newListing.bookingModelWholeBadge — "Whole property" badge
- *   - host.newListing.bookingModelPerUnitBadge — "Per-unit — rooms coming soon"
- *   - host.newListing.bookingModelPerUnitHint — hint in rates section
  */
 
 export default {
@@ -63,6 +58,21 @@ export default {
       submitted: 'Payment proof submitted! Verifying transaction…',
       copySuccess: 'Copied {value} to clipboard',
       amountLabel: '{amount} ETB',
+
+      /* Soft-hold expiry — countdown + expired-state copy */
+      holdCountdown: 'Complete payment within {time}',
+      holdExpiredTitle: 'Payment window expired',
+      holdExpiredDesc:
+        'The reservation has been released back to the host. Search again to re-book with fresh dates.',
+      holdExpired: 'Payment window expired — please book again',
+      bookAgain: 'Book again',
+    },
+    activeHold: {
+      title: 'You have an unpaid reservation',
+      desc: 'Complete payment or cancel it before booking another property.',
+      complete: 'Complete payment',
+      cancelAndBook: 'Cancel & book this instead',
+      cancelled: 'Reservation cancelled — you can now book this property.',
     },
     confirmed: {
       title: 'Booking confirmed',
@@ -108,9 +118,11 @@ export default {
     detail: {
       title: 'Booking details',
       awaitingPayment: 'Awaiting your payment',
-      awaitingPaymentDesc: 'Complete the bank transfer and submit your receipt to confirm this booking.',
+      awaitingPaymentDesc:
+        'Complete the bank transfer and submit your receipt to confirm this booking.',
       awaitingReview: 'Payment submitted — under review',
-      awaitingReviewDesc: 'Our team is verifying your receipt. This usually takes a few minutes.',
+      awaitingReviewDesc:
+        'Our team is verifying your receipt. This usually takes a few minutes.',
       viewListing: 'View listing',
       checkIn: 'Check-in',
       checkOut: 'Checkout',
@@ -118,6 +130,14 @@ export default {
       payTitle: 'Complete your payment',
       payDesc: 'Transfer the total to one of our bank accounts and upload your receipt.',
       payCta: 'Complete payment',
+    },
+    cancel: {
+      pendingCta: 'Cancel reservation',
+      pendingTitle: 'Cancel this reservation?',
+      pendingDesc:
+        'Your hold will be released immediately and the dates will become available to other guests.',
+      pendingConfirm: 'Cancel reservation',
+      success: 'Reservation cancelled',
     },
   },
 
@@ -136,9 +156,9 @@ export default {
       verifiedTitle: 'You are a verified host',
       verifiedDesc: 'You can create and manage listings from here.',
       pendingTitle: 'Verification pending',
-      pendingDesc: 'Your host profile is under review. You can list properties once an admin verifies your account.',
+      pendingDesc:
+        'Your host profile is under review. You can list properties once an admin verifies your account.',
     },
-
     roomManager: {
       title: 'Rooms',
       subtitle: '{count} room(s) configured',
@@ -165,7 +185,6 @@ export default {
       fieldCategory: 'Room category',
       fieldCategoryPlaceholder: 'No category',
     },
-
     listings: {
       new: 'Create new listing',
       empty: 'No listings yet',
@@ -218,9 +237,9 @@ export default {
       moveRight: 'Move right',
       dropAnywhere: 'Drop anywhere to add photos',
       confirmTitle: 'Publish this listing?',
-      confirmDesc: '"{title}" will be submitted for admin review. You can edit it before approval.',
+      confirmDesc:
+        '"{title}" will be submitted for admin review. You can edit it before approval.',
 
-      /* ── Booking model badges + hint (Option C) ── */
       bookingModelWholeBadge: 'Whole property — one booking',
       bookingModelPerUnitBadge: 'Per-unit — rooms coming soon',
       bookingModelPerUnitHint:

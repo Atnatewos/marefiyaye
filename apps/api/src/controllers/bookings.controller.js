@@ -59,6 +59,29 @@ export async function listGuestHandler(req, res) {
   );
 }
 
+/**
+ * POST /api/v1/bookings/:id/cancel
+ *
+ * Guest cancels their own `pending_payment` booking. Only the pending
+ * state is cancellable via this guest-facing path — `payment_review` and
+ * `confirmed` require admin mediation.
+ *
+ * Body (optional): { reason?: string }
+ */
+export async function cancelGuestHandler(req, res) {
+  const reason =
+    typeof req.body?.reason === 'string' && req.body.reason.trim().length > 0
+      ? req.body.reason.trim()
+      : null;
+
+  const booking = await bookingService.cancelPendingBooking({
+    bookingId: req.params.id,
+    guestId: req.user.id,
+    reason,
+  });
+  return ok(res, { booking });
+}
+
 /* ── Admin ───────────────────────────────────────────────────────────────── */
 
 export async function listAdminHandler(req, res) {
@@ -100,6 +123,7 @@ export default Object.freeze({
   createHandler,
   getGuestHandler,
   listGuestHandler,
+  cancelGuestHandler,
   listAdminHandler,
   adminDetailHandler,
   setStatusAdminHandler,

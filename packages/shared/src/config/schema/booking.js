@@ -5,7 +5,8 @@
  *
  * Purpose:
  *   Controls how guests can book — advance windows, minimum/maximum stay
- *   durations, guest limits, and cleaning-fee defaults.
+ *   durations, guest limits, cleaning-fee defaults, and the soft-hold
+ *   expiry window for unpaid reservations.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -108,5 +109,19 @@ export default [
     label_am: 'ከመግቢያ በፊት ዝቅተኛ የመጠባበቂያ ጊዜ (ሰዓት)',
     is_public: true,
     validator: (value) => typeof value === 'number' && value >= 0 && value <= 720,
+  },
+  {
+    key: 'booking.hold_minutes',
+    type: 'number',
+    default: 30,
+    category: 'booking',
+    label_en: 'Soft-hold expiry window for unpaid reservations (minutes)',
+    label_am: 'ላልተከፈሉ ቦታ ማስያዞች የጊዜ ገደብ (ደቂቃዎች)',
+    description:
+      'How long a guest has to upload a payment receipt after clicking Reserve. ' +
+      'When the timer expires, the booking is auto-cancelled and the dates are ' +
+      'released back into the available pool.',
+    is_public: false,
+    validator: (value) => typeof value === 'number' && value >= 5 && value <= 120,
   },
 ];

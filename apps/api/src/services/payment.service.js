@@ -6,11 +6,23 @@
  * Purpose:
  *   Manual bank-transfer payment workflow:
  *     1. Guest submits receipt → payment.status = under_review
- *     2. Booking.status = payment_review
+ *     2. Booking.status = payment_review, hold_expires_at cleared (permanent hold)
  *     3. Admin verifies → payment.status = verified, booking.status = confirmed
  *     4. Admin rejects  → payment.status = rejected, booking back to pending_payment
  *
  *   All transitions write audit + booking events.
+ *
+ * Soft-hold expiry:
+ *   When `submitPayment` succeeds, the booking is no longer a soft hold —
+ *   the guest has paid. `clearHoldExpiry` sets `hold_expires_at = NULL`,
+ *   telling the sweeper (booking.model.sweepExpiredHolds) to leave this
+ *   row alone even though status is not yet `confirmed`. The booking is
+ *   now in `payment_review` — a committed hold while admin decides.
+ *
+ *   If admin rejects the receipt, `rejectPayment` moves the booking back
+ *   to `pending_payment` WITHOUT a `hold_expires_at` — so the guest can
+ *   retry without being auto-cancelled. To be safe, this also clears any
+ *   stale hold on the rejected path (the guest pays again → fresh hold).
  *
  * Notification dispatch:
  *   - submitPayment  → fan out to every admin (new payment proof pending)
@@ -38,6 +50,10 @@ import { logger } from '../utils/logger.js';
  *
  * Fires `notifyPaymentSubmitted` to every active admin so they see the new
  * pending payment in their notification bell.
+ *
+ * Also clears `hold_expires_at` — the booking transitions from a soft hold
+ * (timer running) to a committed hold (admin review, no expiry). This
+ * guarantees the sweeper leaves the row alone until admin acts.
  *
  * @param {object} params
  * @param {string} params.guestId
@@ -84,6 +100,9 @@ export async function submitPayment({ guestId, data }) {
     payload: { payment_id: payment.id, reference: data.reference },
   });
 
+  /* Freeze the hold — the guest has paid, no more auto-cancel timer. */
+  await bookingModel.clearHoldExpiry(booking.id);
+
   /* Notify every admin that a new payment proof is pending */
   try {
     const admins = await userModel.listAdmins();
@@ -112,18 +131,6 @@ export async function submitPayment({ guestId, data }) {
 
 /* ── Admin verify / reject ───────────────────────────────────────────────── */
 
-/**
- * Admin verifies a payment. Flips payment → verified, booking → confirmed.
- *
- * Fires `notifyPaymentVerified` to the guest.
- *
- * @param {object} params
- * @param {string} params.paymentId
- * @param {string} params.actorId
- * @param {string|null} [params.ip]
- * @param {string|null} [params.userAgent]
- * @returns {Promise<{ payment: object, booking: object }>}
- */
 export async function verifyPayment({ paymentId, actorId, ip = null, userAgent = null }) {
   const payment = await paymentModel.findById(paymentId);
   if (!payment) {
@@ -167,7 +174,6 @@ export async function verifyPayment({ paymentId, actorId, ip = null, userAgent =
     userAgent,
   });
 
-  /* Notify the guest that the payment is verified */
   try {
     const guestId = payment.user_id || updatedBooking?.guest_id || null;
     if (guestId) {
@@ -188,20 +194,6 @@ export async function verifyPayment({ paymentId, actorId, ip = null, userAgent =
   return { payment: updatedPayment, booking: updatedBooking };
 }
 
-/**
- * Admin rejects a payment. Flips payment → rejected, booking → pending_payment
- * so the guest can retry.
- *
- * Fires `notifyPaymentRejected` to the guest with the rejection reason.
- *
- * @param {object} params
- * @param {string} params.paymentId
- * @param {string} params.reason
- * @param {string} params.actorId
- * @param {string|null} [params.ip]
- * @param {string|null} [params.userAgent]
- * @returns {Promise<{ payment: object, booking: object }>}
- */
 export async function rejectPayment({ paymentId, reason, actorId, ip = null, userAgent = null }) {
   const payment = await paymentModel.findById(paymentId);
   if (!payment) {
@@ -235,6 +227,11 @@ export async function rejectPayment({ paymentId, reason, actorId, ip = null, use
     payload: { payment_id: paymentId, reason },
   });
 
+  /* Rejected receipt → booking is back to pending_payment. Clear any
+     stale hold timer so the guest can retry at their own pace; a fresh
+     `submitPayment` will re-freeze the hold. */
+  await bookingModel.clearHoldExpiry(payment.booking_id);
+
   await auditService.record({
     actorId,
     action: 'payment.reject',
@@ -246,7 +243,6 @@ export async function rejectPayment({ paymentId, reason, actorId, ip = null, use
     userAgent,
   });
 
-  /* Notify the guest that the payment was rejected, with the reason */
   try {
     const guestId = payment.user_id || updatedBooking?.guest_id || null;
     if (guestId) {
@@ -269,10 +265,6 @@ export async function rejectPayment({ paymentId, reason, actorId, ip = null, use
 
 /* ── Reads ───────────────────────────────────────────────────────────────── */
 
-/**
- * @param {object} params
- * @returns {Promise<{ rows: object[], total: number }>}
- */
 export async function listAdminPayments({ filters, limit, offset }) {
   return paymentModel.listAdmin(filters, limit, offset);
 }

@@ -35,6 +35,8 @@ export default {
       datesInPast: 'የመግቢያ (Check-in) ቀን ያለፈበት ሊሆን አይችልም።',
       tooManyGuests: 'ይህ ዝርዝር ይህን ያህል እንግዶችን ማስተናገድ አይችልም።',
       statusInvalid: 'ይህ ቦታ ማስያዣ በአሁኑ ሁኔታው ላይ ማዘመን አይቻልም።',
+      activeHoldExists: 'ያልተከፈለ ቦታ ማስያዝ አለዎት። ሌላ ንብረት ከማስያዝ በፊት ክፍያውን ያጠናቅቁ ወይም ይሰርዙ።',
+      notCancellable: 'ይህ ቦታ ማስያዣ በአሁኑ ሁኔታው ላይ መሰረዝ አይቻልም።',
     },
     payment: {
       notFound: 'የክፍያ መዝገብ አልተገኘም።',

@@ -39,6 +39,8 @@ export default {
       unitRequired: 'Please select a room before booking',
       unitNotAllowed: 'This listing cannot be booked per room',
       unitInactive: 'This room is not available',
+      activeHoldExists: 'You already have an unpaid reservation. Complete or cancel it before booking another property.',
+      notCancellable: 'This booking cannot be cancelled in its current state.',
     },
     payment: {
       notFound: 'Payment record not found.',
