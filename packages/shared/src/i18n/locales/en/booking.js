@@ -162,6 +162,8 @@ export default {
       fieldBedrooms: 'Bedrooms',
       fieldBathrooms: 'Bathrooms',
       fieldActive: 'Active',
+      fieldCategory: 'Room category',
+      fieldCategoryPlaceholder: 'No category',
     },
 
     listings: {

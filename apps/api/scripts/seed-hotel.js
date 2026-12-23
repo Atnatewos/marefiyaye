@@ -6,7 +6,9 @@
  * Purpose:
  *   Idempotent dev fixture: one Hotel listing in Fitche with 10 tiered rooms
  *   — 5 Standard @ 3,500, 3 Deluxe @ 5,500, 2 Suite @ 8,500 — each with 5
- *   Unsplash images, real amenities, and bilingual titles.
+ *   Unsplash images, real amenities, bilingual titles, and a `category`
+ *   tier label (Standard | Deluxe | Suite) for the public Grouped Accordion
+ *   RoomPicker.
  *
  *   Used to test the per-unit booking model end-to-end: room picker UI,
  *   per-room pricing, per-room exclusion constraint, and the whole-property
@@ -14,6 +16,11 @@
  *
  *   Safe to run multiple times — the host, listing, and every room are
  *   created via WHERE NOT EXISTS lookups. Re-running skips existing rows.
+ *
+ *   Category note:
+ *     The `WHERE NOT EXISTS` check is by `title_en` — re-running this seed
+ *     will NOT re-apply `category` to rooms that already exist. To backfill
+ *     existing rooms, run `node apps/api/scripts/backfill-unit-categories.js`.
  *
  *   Run:  node apps/api/scripts/seed-hotel.js
  *
@@ -97,14 +104,16 @@ function buildImages(slug, keys, alts) {
   }));
 }
 
-/* ── Room fixtures — 10 rooms, tiered pricing ───────────────────────────── */
+/* ── Room fixtures — 10 rooms, tiered pricing + category ────────────────── */
 
 /**
- * 5 Standard rooms @ 3,500 ETB/night
- * 3 Deluxe rooms @ 5,500 ETB/night
- * 2 Suite rooms @ 8,500 ETB/night
+ * 5 Standard rooms @ 3,500 ETB/night  → category: 'Standard'
+ * 3 Deluxe rooms @ 5,500 ETB/night    → category: 'Deluxe'
+ * 2 Suite rooms @ 8,500 ETB/night     → category: 'Suite'
  *
  * Each room carries 5 images from the pool — 3 room photos + bathroom + view.
+ * Each room also carries a `category` field used by the public RoomPicker
+ * to group rooms into accordion sections.
  */
 function buildRooms() {
   const rooms = [];
@@ -121,6 +130,7 @@ function buildRooms() {
       description_am:
         'ምቹ መደበኛ ክፍል ከንግስት አልጋ፣ የስራ ጠረጴዛ እና የተራራ እይታ ጋር። ' +
         'የፋይበር ዋይፋይ፣ የሳተላይት ቲቪ እና የዕለት ተዕለት የክፍል ጽዳት ያካትታል።',
+      category: 'Standard',
       nightly_rate: 3500,
       monthly_rate: 60000,
       max_guests: 2,
@@ -146,6 +156,7 @@ function buildRooms() {
       description_am:
         'ሰፊ ዴሉክስ ክፍል ከኪንግ አልጋ፣ ከግል በረንዳ እና ከሰፊ የተራራ እይታ ጋር። ' +
         'ሚኒ ፍሪጅ፣ የቡና ማዘጋጃ እና ፕሪሚየም የአልጋ ልብስ ያካትታል።',
+      category: 'Deluxe',
       nightly_rate: 5500,
       monthly_rate: 90000,
       max_guests: 3,
@@ -171,6 +182,7 @@ function buildRooms() {
       description_am:
         'አስፈጻሚ ስዊት ከተለየ የመኖሪያ ክፍል፣ ከመመገቢያ ቦታ እና ከዙሪያ በረንዳ ጋር። ' +
         'ለንግድ ተጓዦች እና ለረጅም ቆይታዎች ተስማሚ።',
+      category: 'Suite',
       nightly_rate: 8500,
       monthly_rate: 150000,
       max_guests: 4,
@@ -343,6 +355,11 @@ async function ensureHotelListing(hostId) {
  * (listing_id, title_en) lookup — matches the WHERE NOT EXISTS pattern
  * used in seed-listings.js.
  *
+ * The `category` column is now part of the INSERT. On a fresh database
+ * every room lands with its tier set. On an existing database, the
+ * `WHERE NOT EXISTS` check skips rooms that already exist — to backfill
+ * category on already-seeded rooms, run backfill-unit-categories.js.
+ *
  * @param {string} listingId
  * @returns {Promise<{ inserted: number, skipped: number }>}
  */
@@ -365,16 +382,18 @@ async function ensureRooms(listingId) {
       `INSERT INTO listing_units (
          listing_id,
          title_en, title_am, description_en, description_am,
+         category,
          nightly_rate, monthly_rate, currency,
          max_guests, bedrooms, bathrooms,
          amenities, images,
          is_active, display_order
        ) VALUES (
          $1, $2, $3, $4, $5,
-         $6, $7, 'ETB',
-         $8, $9, $10,
-         $11::jsonb, $12::jsonb,
-         TRUE, $13
+         $6,
+         $7, $8, 'ETB',
+         $9, $10, $11,
+         $12::jsonb, $13::jsonb,
+         TRUE, $14
        )`,
       [
         listingId,
@@ -382,6 +401,7 @@ async function ensureRooms(listingId) {
         room.title_am,
         room.description_en,
         room.description_am,
+        room.category || null,
         room.nightly_rate,
         room.monthly_rate,
         room.max_guests,
@@ -394,7 +414,7 @@ async function ensureRooms(listingId) {
     );
 
     inserted += 1;
-    console.log(`[seed-hotel] ✓ inserted "${room.title_en}"`);
+    console.log(`[seed-hotel] ✓ inserted "${room.title_en}" (${room.category})`);
   }
 
   return { inserted, skipped };
@@ -415,6 +435,19 @@ async function run() {
     );
   }
 
+  /* Also verify the `category` column exists — migration 031 applied? */
+  const colCheck = await pool.query(
+    `SELECT column_name
+     FROM information_schema.columns
+     WHERE table_name = 'listing_units' AND column_name = 'category'
+     LIMIT 1`
+  );
+  if (colCheck.rows.length === 0) {
+    throw new Error(
+      '[seed-hotel] "listing_units.category" column not found — run migration 031 first.'
+    );
+  }
+
   const { hostId } = await ensureHotelHost();
   const listingId = await ensureHotelListing(hostId);
   const roomStats = await ensureRooms(listingId);
@@ -425,12 +458,25 @@ async function run() {
     [listingId]
   );
 
+  const categoryCounts = await pool.query(
+    `SELECT COALESCE(category, 'uncategorized') AS category, COUNT(*)::int AS n
+     FROM listing_units
+     WHERE listing_id = $1
+     GROUP BY category
+     ORDER BY category NULLS LAST`,
+    [listingId]
+  );
+
   console.log('──────────────────────────────────────────────');
   console.log('[seed-hotel] complete');
   console.log(`  Listing ID      : ${listingId}`);
   console.log(`  Rooms inserted  : ${roomStats.inserted}`);
   console.log(`  Rooms skipped   : ${roomStats.skipped}`);
   console.log(`  Rooms total     : ${totalRooms.rows[0].n}`);
+  console.log(`  Categories      :`);
+  for (const row of categoryCounts.rows) {
+    console.log(`    ${row.category} — ${row.n}`);
+  }
   console.log(`  Host login      : ${SEED_HOST_EMAIL} / ${SEED_HOST_PASSWORD}`);
   console.log(`  View in browser : http://localhost:3000/stays/${listingId}`);
   console.log('──────────────────────────────────────────────');

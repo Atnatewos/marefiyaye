@@ -42,8 +42,35 @@ export default {
       roomsComingSoon: 'Room selection coming soon',
       chooseRoom: 'Choose your room',
       chooseRoomHint: '{count} rooms available',
-      selectRoom: 'Select',
       roomSelected: 'Selected',
+
+      /* Option 4 — Grouped Accordion keys */
+      noCategory: 'Rooms',
+      categoryStandard: 'Standard',
+      categoryDeluxe: 'Deluxe',
+      categorySuite: 'Suite',
+      categoryPremium: 'Premium',
+      categoryOther: 'Other',
+      roomsAvailable: '{count} rooms available',
+      roomsAvailableOne: '1 room available',
+      fromPrice: 'from {amount} ETB',
+      collapseSection: 'Collapse',
+      expandSection: 'Expand',
+
+      /* Mobile booking bar + sheet */
+      mobileBookingBar: 'Booking',
+      chooseRoomFirst: 'Choose a room first',
+      selectDates: 'Select dates',
+      selectRoom: 'Select room',
+      reserve: 'Reserve',
+      bookingSheetTitle: 'Book your stay',
+      bookingSheetClose: 'Close',
+
+      /* Room summary card (in-sheet, per-unit only) */
+      yourRoom: 'Your room',
+      changeRoom: 'Change room',
+      changeRoomHint: 'Tap to change',
+      pickRoomFirst: 'Pick a room before booking',
     },
     highlight: {
       workspace: 'Dedicated Workspace & Generator Backup',
@@ -84,8 +111,7 @@ export default {
      * Fallback labels for property types. The primary source of truth is
      * `features.property_types_list` in the config — these keys are only
      * used if config lookup returns nothing (e.g. before the config loads
-     * on a first render). Keys use the value with `&` replaced by `_` and
-     * spaces preserved (i18n key lookup handles spaces fine).
+     * on a first render).
      */
     type: {
       'Apartment':         'Apartment',

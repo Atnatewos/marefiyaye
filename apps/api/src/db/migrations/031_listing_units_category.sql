@@ -1,28 +1,24 @@
 -- ─────────────────────────────────────────────────────────────────────────────
--- MAREFIYAYE — 031: listing_units.category
+-- MAREFIYAYE — Migration 031: listing_units category
 -- Path: apps/api/src/db/migrations/031_listing_units_category.sql
 --
 -- Purpose:
---   Adds a nullable `category` column to `listing_units` — used by the
---   Grouped Accordion RoomPicker to group rooms into tiers (Standard /
---   Deluxe / Suite / etc.) on the public detail page.
+--   The public RoomPicker groups rooms by a tier label (Standard / Deluxe /
+--   Suite / Premium / Other). This migration adds the `category` column
+--   the frontend already reads.
 --
---   Categories are host-settable, optional, and constrained to a small
---   whitelist that matches `UNIT_CATEGORIES` in
---   `packages/shared/src/constants.js`.
+--   The column is nullable — rooms without a category fall into the
+--   "All Rooms" fallback section in the RoomPicker.
 --
---   Nullable: existing rooms that don't have a category get NULL —
---   the RoomPicker falls back to a single "All Rooms" section for them.
---
--- Idempotent: guarded by IF NOT EXISTS.
+--   Backfill: the seed for Fitche Grand Hotel will assign tiers when it
+--   runs. Existing rooms created before this migration will have NULL
+--   category and appear under "All Rooms" until a host assigns one.
 -- ─────────────────────────────────────────────────────────────────────────────
 
 ALTER TABLE listing_units
   ADD COLUMN IF NOT EXISTS category TEXT
-  CHECK (category IS NULL OR category IN ('Standard', 'Deluxe', 'Suite', 'Premium', 'Other'));
+    CHECK (category IS NULL OR category IN ('Standard', 'Deluxe', 'Suite', 'Premium', 'Other'));
 
--- Filtered index — only rows that actually have a category. The RoomPicker
--- groups by category; this index lets that query stay fast even with many
--- ungrouped rooms.
 CREATE INDEX IF NOT EXISTS listing_units_category_idx
-  ON listing_units (listing_id, category) WHERE category IS NOT NULL;
+  ON listing_units (listing_id, category)
+  WHERE category IS NOT NULL;

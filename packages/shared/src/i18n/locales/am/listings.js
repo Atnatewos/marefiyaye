@@ -2,12 +2,10 @@
  * Amharic Locale — Listings Namespace (Nested Format)
  * Path: packages/shared/src/i18n/locales/am/listings.js
  *
- * Scope: property cards, detail page, amenities, house rules, and the
- * search cascade + when panel chrome.
- *
  * Mirrors the key structure of `en/listings.js` — every key present so
  * runtime lookups never fall back to the raw key string.
  */
+
 export default {
   listings: {
     card: {
@@ -32,6 +30,41 @@ export default {
       flexibleCancellationDesc: 'ለአጭር ጊዜ ቆይታዎች ሙሉ ተመላሽ ለማግኘት ከመግቢያ እስከ 24 ሰዓት በፊት ይሰርዙ።',
       bankGuarantee: 'ቀጥተኛ የባንክ ዋስትና',
       bankGuaranteeDesc: 'ገንዘብ በተሳካ መግቢያ እስኪፈጸም ድረስ በMAREFIYAYE ደህንነቱ ተጠብቆ ይቆያል።',
+      propertyType: 'የንብረት ዓይነት',
+      bookingModelWhole: 'ሙሉ ንብረት',
+      bookingModelPerUnit: 'በክፍል (ክፍሎች)',
+      roomsComingSoon: 'የክፍል ምርጫ በቅርቡ ይመጣል',
+      chooseRoom: 'ክፍልዎን ይምረጡ',
+      chooseRoomHint: '{count} ክፍሎች ይገኛሉ',
+      roomSelected: 'ተመርጧል',
+
+      /* Option 4 — Grouped Accordion keys */
+      noCategory: 'ክፍሎች',
+      categoryStandard: 'መደበኛ',
+      categoryDeluxe: 'ዴሉክስ',
+      categorySuite: 'ስዊት',
+      categoryPremium: 'ፕሪሚየም',
+      categoryOther: 'ሌላ',
+      roomsAvailable: '{count} ክፍሎች ይገኛሉ',
+      roomsAvailableOne: '1 ክፍል ይገኛል',
+      fromPrice: 'ከ{amount} ብር ጀምሮ',
+      collapseSection: 'ሰብስብ',
+      expandSection: 'ክፈት',
+
+      /* Mobile booking bar + sheet */
+      mobileBookingBar: 'ቦታ ማስያዝ',
+      chooseRoomFirst: 'መጀመሪያ ክፍል ይምረጡ',
+      selectDates: 'ቀኖችን ይምረጡ',
+      selectRoom: 'ክፍል ይምረጡ',
+      reserve: 'ቦታ ያስይዙ',
+      bookingSheetTitle: 'ቆይታዎን ያስይዙ',
+      bookingSheetClose: 'ዝጋ',
+
+      /* Room summary card (in-sheet, per-unit only) */
+      yourRoom: 'የእርስዎ ክፍል',
+      changeRoom: 'ክፍል ይቀይሩ',
+      changeRoomHint: 'ለመቀየር ይንኩ',
+      pickRoomFirst: 'ከማስያዝ በፊት ክፍል ይምረጡ',
     },
     highlight: {
       workspace: 'የተዘጋጀ የስራ ቦታ እና የጄኔሬተር ድጋፍ',
@@ -67,6 +100,39 @@ export default {
       reserveCta: 'ቦታ ለማስያዝ በባንክ ያስተላልፉ',
       paymentNote: 'በCBE፣ Telebirr ወይም CBE Birr አማካኝነት በቀጥታ ክፍያ ይፈጽሙ (የክፍያ ማረጋገጫ ደረሰኝ ያስፈልጋል)።',
       totalAmount: 'ጠቅላላ ዋጋ',
+    },
+    /**
+     * Fallback labels for property types — mirrors `en/listings.js`.
+     * Primary source of truth is `features.property_types_list` in config.
+     */
+    type: {
+      'Apartment':         'አፓርታማ',
+      'Villa':             'ቪላ',
+      'Condo':             'ኮንዶሚኒየም',
+      'Studio':            'ስቱዲዮ',
+      'Townhouse':         'ታውንሃውስ',
+      'Bungalow':          'ባንጋሎው',
+      'Cottage':           'ኮቴጅ',
+      'Cabin':             'ካቢን',
+      'Penthouse':         'ፔንትሃውስ',
+      'Loft':              'ሎፍት',
+      'Farmhouse':         'የእርሻ ቤት',
+      'Chalet':            'ሻሌት',
+      'Traditional House': 'ባህላዊ ቤት',
+      'Tukul':             'ጎጆ',
+      'Gojjo':             'ጎጆ',
+      'Office Space':      'የቢሮ ቦታ',
+      'Shop':              'ሱቅ / የችርቻሮ',
+      'Warehouse':         'መጋዘን',
+      'Co-working Space':  'የጋራ የስራ ቦታ',
+      'Hotel':             'ሆቴል',
+      'Motel':             'ሞቴል',
+      'Resort':            'ሪዞርት',
+      'Lodge':             'ሎጅ',
+      'Pension':           'ፔንሽን',
+      'Hostel':            'ሆስቴል',
+      'Guest House':       'እንግዳ ማረፊያ',
+      'Bed & Breakfast':   'አልጋ እና ቁርስ',
     },
   },
 

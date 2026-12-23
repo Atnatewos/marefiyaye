@@ -7,15 +7,10 @@
  *   The "manage rooms" panel for per-unit listings on the host dashboard.
  *   Shows the current rooms and provides add/edit/delete/reorder actions.
  *
- *   Wire-up:
- *     - Host listing detail page passes `listingId` + `initialUnits` and
- *       this component handles everything via /host/listings/:id/units.
- *
- * Design:
- *   - Card-based layout — one row per room
- *   - Inline modal for add/edit
- *   - Reorder via up/down arrows (PATCH reorder endpoint)
- *   - Deleting a room warns via useConfirm
+ *   Category field (Option 4):
+ *     Each room carries an optional `category` (Standard | Deluxe | Suite |
+ *     Premium | Other) — used by the public RoomPicker to group rooms into
+ *     accordion sections. Null → "All Rooms" fallback.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -32,6 +27,7 @@ import {
   listingUnitUpdateSchema,
   safeParseWithI18nKeys,
 } from '@marefiyaye/shared/validators';
+import { UNIT_CATEGORY_VALUES } from '@marefiyaye/shared/constants';
 import { Button, Input, Textarea } from '@/components/ui';
 import api from '@/lib/api.js';
 import { cn } from '@/lib/utils.js';
@@ -40,6 +36,7 @@ const BLANK = {
   title_en: '',
   title_am: '',
   description_en: '',
+  category: null,
   nightly_rate: '',
   monthly_rate: '',
   max_guests: 2,
@@ -72,6 +69,7 @@ export default function RoomManager({ listingId, initialUnits = [] }) {
       title_en: unit.title_en || '',
       title_am: unit.title_am || '',
       description_en: unit.description_en || '',
+      category: unit.category || null,
       nightly_rate: unit.nightly_rate ?? '',
       monthly_rate: unit.monthly_rate ?? '',
       max_guests: unit.max_guests ?? 2,
@@ -218,7 +216,7 @@ export default function RoomManager({ listingId, initialUnits = [] }) {
                 </div>
 
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <span
                       className={cn(
                         'inline-flex text-[10px] font-bold px-2 py-0.5 rounded-full',
@@ -231,6 +229,11 @@ export default function RoomManager({ listingId, initialUnits = [] }) {
                         ? t('host.roomManager.active')
                         : t('host.roomManager.inactive')}
                     </span>
+                    {unit.category && (
+                      <span className="inline-flex text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-500/20 text-brand-700 dark:text-brand-300">
+                        {unit.category}
+                      </span>
+                    )}
                   </div>
                   <p className="font-bold text-fg truncate text-sm">{title}</p>
                   <div className="flex items-center gap-3 text-xs text-muted mt-1 flex-wrap">
@@ -326,6 +329,30 @@ export default function RoomManager({ listingId, initialUnits = [] }) {
                 value={form.title_am}
                 onChange={(e) => setForm((f) => ({ ...f, title_am: e.target.value }))}
               />
+
+              {/* Category dropdown — used by the public RoomPicker accordion */}
+              <div className="space-y-1.5">
+                <label className="block text-sm font-bold text-fg">
+                  {t('host.roomManager.fieldCategory')}
+                </label>
+                <select
+                  value={form.category || ''}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, category: e.target.value || null }))
+                  }
+                  className="w-full h-11 rounded-md border border-border bg-bg text-fg text-sm px-3"
+                >
+                  <option value="">
+                    {t('host.roomManager.fieldCategoryPlaceholder')}
+                  </option>
+                  {UNIT_CATEGORY_VALUES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <Textarea
                 label={t('host.roomManager.fieldDescriptionEn')}
                 value={form.description_en}

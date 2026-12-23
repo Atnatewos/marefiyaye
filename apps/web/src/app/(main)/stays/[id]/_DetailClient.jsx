@@ -5,16 +5,34 @@
  *
  * Purpose:
  *   Airbnb-style detail page. Mobile-first:
- *     - Mobile: stacked sections
- *     - md+:    2-col layout (7/5 split)
+ *     - Mobile (< lg): stacked sections, sticky booking bar pinned to bottom,
+ *       bottom sheet opens on tap for date/guest selection.
+ *     - Desktop (≥ lg): 2-col layout (7/5 split) — BookingWidget in the
+ *       right column, sticky on scroll.
  *
- * Per-unit listings:
- *   - RoomPicker appears between the header and the description when
- *     `booking_model === 'per_unit'` and there is at least one active unit.
- *   - The picked `unitId` is passed down to `BookingWidget` so its quote and
- *     booking endpoint calls target the selected room.
- *   - When no unit is picked yet, BookingWidget shows a hint and disables
- *     the CTA.
+ * Room selection — single source of truth:
+ *   The page-level <RoomPicker /> is the SOLE writer of `selectedUnitId`.
+ *   The BookingSheet shows a compact summary card (what the guest picked)
+ *   and a "Change room" link that closes the sheet + scrolls back to the
+ *   RoomPicker. No second picker inside the sheet — no double-selection.
+ *
+ * Conditional widget mounting:
+ *   Only ONE <BookingWidget /> is ever mounted at a time:
+ *     - On desktop → in the right column (lg:col-span-5)
+ *     - On mobile  → inside the <BookingSheet />
+ *   `useMediaQuery` flips between the two mounts. The widget owns its own
+ *   dates/guests/quote state, so mounting it twice would cause duplicate
+ *   quote fetches — the conditional keeps one instance.
+ *
+ * Scroll anchor:
+ *   The RoomPicker block carries `id="room-picker"` so `handleChangeRoom`
+ *   can scroll the guest back to it with `scrollIntoView`. The same handler
+ *   is wired to both the sheet's "Change room" link and the sticky bar's
+ *   clickable room name.
+ *
+ * Mobile bar padding:
+ *   `pb-32 lg:pb-0` on the outer stack reserves space for the sticky bar —
+ *   without it, the last row of content slides under the bar.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -24,12 +42,15 @@ import { useEffect, useState } from 'react';
 import { Star, ShieldCheck, MapPin, Building2 } from 'lucide-react';
 import { useI18n } from '@/hooks/useI18n.js';
 import { useConfig } from '@/hooks/useConfig.js';
+import { useMediaQuery } from '@/hooks/useMediaQuery.js';
 import Container from '@/components/layout/Container.jsx';
 import Stack from '@/components/layout/Stack.jsx';
 import Breadcrumb from '@/components/layout/Breadcrumb.jsx';
 import PropertyGallery from '@/components/listings/PropertyGallery.jsx';
 import AmenitiesList from '@/components/listings/AmenitiesList.jsx';
 import BookingWidget from '@/components/booking/BookingWidget.jsx';
+import MobileBookingBar from '@/components/booking/MobileBookingBar.jsx';
+import BookingSheet from '@/components/booking/BookingSheet.jsx';
 import RoomPicker from '@/components/listing/RoomPicker.jsx';
 import api from '@/lib/api.js';
 import { BOOKING_MODELS } from '@marefiyaye/shared/constants';
@@ -37,14 +58,15 @@ import { BOOKING_MODELS } from '@marefiyaye/shared/constants';
 export default function DetailClient({ listing }) {
   const { t, lang } = useI18n();
   const { get } = useConfig();
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
 
   const isPerUnit = listing.booking_model === BOOKING_MODELS.PER_UNIT;
 
   const [units, setUnits] = useState([]);
   const [unitsLoading, setUnitsLoading] = useState(isPerUnit);
   const [selectedUnitId, setSelectedUnitId] = useState(null);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
-  /* Fetch units for per-unit listings */
   useEffect(() => {
     if (!isPerUnit) return;
     let cancelled = false;
@@ -65,7 +87,9 @@ export default function DetailClient({ listing }) {
         if (!cancelled) setUnitsLoading(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listing.id, isPerUnit]);
 
@@ -84,6 +108,35 @@ export default function DetailClient({ listing }) {
       : matchedType.label_en
     : listing.property_type;
 
+  const selectedUnit =
+    isPerUnit && selectedUnitId
+      ? units.find((u) => u.id === selectedUnitId) || null
+      : null;
+
+  /**
+   * Closes the sheet and scrolls the page back to the RoomPicker. Wired to
+   * the sheet's "Change room" link and the sticky bar's clickable room
+   * name. `requestAnimationFrame` defers the scroll until after the sheet
+   * closes so the scroll target is reachable (body scroll unlocks first).
+   */
+  const handleChangeRoom = () => {
+    setMobileSheetOpen(false);
+    if (typeof window === 'undefined') return;
+    requestAnimationFrame(() => {
+      document
+        .getElementById('room-picker')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const bookingWidget = (
+    <BookingWidget
+      listing={listing}
+      selectedUnitId={isPerUnit ? selectedUnitId : null}
+      units={units}
+    />
+  );
+
   return (
     <>
       <Breadcrumb
@@ -94,7 +147,8 @@ export default function DetailClient({ listing }) {
       />
 
       <Container>
-        <Stack size="lg" className="py-6 sm:py-8">
+        {/* pb-32 on mobile reserves space for the sticky bar; pb-0 on desktop */}
+        <Stack size="lg" className="py-6 sm:py-8 pb-32 lg:pb-0">
           <div>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-fg">
               {title}
@@ -135,9 +189,8 @@ export default function DetailClient({ listing }) {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 pt-2">
             <div className="lg:col-span-7 space-y-8">
-              {/* Room picker for per-unit listings */}
               {isPerUnit && !unitsLoading && units.length > 0 && (
-                <div className="pb-6 border-b border-border">
+                <div id="room-picker" className="pb-6 border-b border-border scroll-mt-24">
                   <RoomPicker
                     units={units}
                     value={selectedUnitId}
@@ -196,16 +249,38 @@ export default function DetailClient({ listing }) {
               </div>
             </div>
 
-            <div className="lg:col-span-5">
-              <BookingWidget
-                listing={listing}
-                selectedUnitId={isPerUnit ? selectedUnitId : null}
-                units={units}
-              />
-            </div>
+            {/* Desktop widget — mounted only at lg+ */}
+            {isDesktop && (
+              <div className="lg:col-span-5">
+                {bookingWidget}
+              </div>
+            )}
           </div>
         </Stack>
       </Container>
+
+      {/* Mobile-only sticky bar */}
+      {!isDesktop && (
+        <MobileBookingBar
+          listing={listing}
+          selectedUnit={selectedUnit}
+          units={units}
+          onOpenSheet={() => setMobileSheetOpen(true)}
+          onChangeRoom={handleChangeRoom}
+        />
+      )}
+
+      {/* Mobile-only bottom sheet */}
+      {!isDesktop && (
+        <BookingSheet
+          open={mobileSheetOpen}
+          onClose={() => setMobileSheetOpen(false)}
+          listing={listing}
+          selectedUnit={selectedUnit}
+          onChangeRoom={handleChangeRoom}
+          widget={bookingWidget}
+        />
+      )}
     </>
   );
 }
