@@ -60,11 +60,12 @@ export default {
       bookingSheetTitle: 'ቆይታዎን ያስይዙ',
       bookingSheetClose: 'ዝጋ',
 
-      /* Room summary card (in-sheet, per-unit only) */
+      /* Stay summary card */
       yourRoom: 'የእርስዎ ክፍል',
       changeRoom: 'ክፍል ይቀይሩ',
       changeRoomHint: 'ለመቀየር ይንኩ',
       pickRoomFirst: 'ከማስያዝ በፊት ክፍል ይምረጡ',
+      entireProperty: 'ሙሉ ንብረት',
     },
     highlight: {
       workspace: 'የተዘጋጀ የስራ ቦታ እና የጄኔሬተር ድጋፍ',

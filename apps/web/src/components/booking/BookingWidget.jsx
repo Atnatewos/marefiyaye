@@ -14,9 +14,12 @@
  *   booking call carries `unit_id`. If no room is selected yet, the CTA
  *   is disabled with a hint to pick a room first.
  *
- *   Rate display and capacity come from the selected unit; if no room is
- *   selected the widget shows "from X ETB" using the listing's base rates
- *   so it still feels populated.
+ * `hideRateHeader`:
+ *   When the widget is rendered inside the mobile BookingSheet, the sheet's
+ *   stay-summary card already shows the property/room title + rate. Set
+ *   `hideRateHeader` to `true` so the widget skips its own top line —
+ *   otherwise the guest sees the rate twice. Default `false` (desktop
+ *   right-column widget keeps its header).
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -37,7 +40,12 @@ import PriceBreakdown from './PriceBreakdown.jsx';
 import PaymentModal from '../payment/PaymentModal.jsx';
 import { BOOKING_MODELS } from '@marefiyaye/shared/constants';
 
-export default function BookingWidget({ listing, selectedUnitId = null, units = [] }) {
+export default function BookingWidget({
+  listing,
+  selectedUnitId = null,
+  units = [],
+  hideRateHeader = false,
+}) {
   const { t } = useI18n();
   const { isAuthenticated } = useAuth();
   const toast = useToast();
@@ -189,20 +197,22 @@ export default function BookingWidget({ listing, selectedUnitId = null, units = 
     <>
       <div className="bg-bg border border-border rounded-lg p-4 sm:p-6 shadow-card sm:sticky sm:top-24">
         <div className="space-y-4">
-          {/* Price */}
-          <div className="flex items-baseline justify-between pb-3 border-b border-border">
-            <div>
-              <span className="text-2xl font-extrabold text-fg">
-                {rate.toLocaleString()} ETB
-              </span>
-              <span className="text-sm text-muted"> / {unitLabel}</span>
+          {/* Price — hidden inside the mobile sheet (StaySummaryCard shows it) */}
+          {!hideRateHeader && (
+            <div className="flex items-baseline justify-between pb-3 border-b border-border">
+              <div>
+                <span className="text-2xl font-extrabold text-fg">
+                  {rate.toLocaleString()} ETB
+                </span>
+                <span className="text-sm text-muted"> / {unitLabel}</span>
+              </div>
+              {isPerUnit && selectedUnit && (
+                <span className="text-xs font-bold text-brand-500 truncate ml-2">
+                  {selectedUnit.title_en}
+                </span>
+              )}
             </div>
-            {isPerUnit && selectedUnit && (
-              <span className="text-xs font-bold text-brand-500 truncate ml-2">
-                {selectedUnit.title_en}
-              </span>
-            )}
-          </div>
+          )}
 
           {/* Per-unit hint when no room selected */}
           {isPerUnit && !selectedUnitId && (

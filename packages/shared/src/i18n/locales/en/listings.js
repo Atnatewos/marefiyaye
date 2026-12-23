@@ -4,12 +4,6 @@
  *
  * Scope: property cards, detail page, amenities, house rules, and the
  * search cascade + when panel chrome.
- *
- * New in this batch:
- *   - `detail.propertyType` — label for the type chip
- *   - `detail.bookingModelWhole` / `bookingModelPerUnit` — labels
- *   - `detail.roomsComingSoon` — the hint shown on per-unit detail pages
- *   - `type.<Value>` — fallback labels when config isn't loaded
  */
 
 export default {
@@ -66,11 +60,12 @@ export default {
       bookingSheetTitle: 'Book your stay',
       bookingSheetClose: 'Close',
 
-      /* Room summary card (in-sheet, per-unit only) */
+      /* Stay summary card */
       yourRoom: 'Your room',
       changeRoom: 'Change room',
       changeRoomHint: 'Tap to change',
       pickRoomFirst: 'Pick a room before booking',
+      entireProperty: 'Entire property',
     },
     highlight: {
       workspace: 'Dedicated Workspace & Generator Backup',

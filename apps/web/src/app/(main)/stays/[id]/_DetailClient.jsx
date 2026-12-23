@@ -12,14 +12,19 @@
  *
  * Room selection — single source of truth:
  *   The page-level <RoomPicker /> is the SOLE writer of `selectedUnitId`.
- *   The BookingSheet shows a compact summary card (what the guest picked)
- *   and a "Change room" link that closes the sheet + scrolls back to the
- *   RoomPicker. No second picker inside the sheet — no double-selection.
+ *   The BookingSheet shows a rich stay-summary card (room details + photos
+ *   + description for per-unit; property location + type + specs +
+ *   verified badge for whole-property). The `Change room` link closes the
+ *   sheet and scrolls back to the RoomPicker. No second picker inside the
+ *   sheet — no double-selection.
  *
  * Conditional widget mounting:
  *   Only ONE <BookingWidget /> is ever mounted at a time:
- *     - On desktop → in the right column (lg:col-span-5)
- *     - On mobile  → inside the <BookingSheet />
+ *     - On desktop → in the right column (lg:col-span-5), with its own
+ *       rate header visible.
+ *     - On mobile  → inside the <BookingSheet />, with `hideRateHeader`
+ *       set so the rate isn't shown twice (the sheet's summary card
+ *       already displays it).
  *   `useMediaQuery` flips between the two mounts. The widget owns its own
  *   dates/guests/quote state, so mounting it twice would cause duplicate
  *   quote fetches — the conditional keeps one instance.
@@ -129,11 +134,23 @@ export default function DetailClient({ listing }) {
     });
   };
 
-  const bookingWidget = (
+  /* Desktop widget — shows its own rate header */
+  const desktopWidget = (
     <BookingWidget
       listing={listing}
       selectedUnitId={isPerUnit ? selectedUnitId : null}
       units={units}
+    />
+  );
+
+  /* Mobile sheet widget — skips its own rate header; the sheet's summary
+     card already shows the rate + title. */
+  const sheetWidget = (
+    <BookingWidget
+      listing={listing}
+      selectedUnitId={isPerUnit ? selectedUnitId : null}
+      units={units}
+      hideRateHeader
     />
   );
 
@@ -252,7 +269,7 @@ export default function DetailClient({ listing }) {
             {/* Desktop widget — mounted only at lg+ */}
             {isDesktop && (
               <div className="lg:col-span-5">
-                {bookingWidget}
+                {desktopWidget}
               </div>
             )}
           </div>
@@ -278,7 +295,7 @@ export default function DetailClient({ listing }) {
           listing={listing}
           selectedUnit={selectedUnit}
           onChangeRoom={handleChangeRoom}
-          widget={bookingWidget}
+          widget={sheetWidget}
         />
       )}
     </>

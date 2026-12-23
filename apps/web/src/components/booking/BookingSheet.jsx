@@ -9,45 +9,52 @@
  *   viewport — the top 8% peeks through dimmed, giving the guest visual
  *   context that there's a page behind it while maximizing usable space.
  *
- * Room selection — single source of truth:
- *   The guest already picked a room on the property detail page (via the
- *   page-level <RoomPicker />). The sheet does NOT re-render the picker —
- *   that would duplicate the selection UX and split the state ownership
- *   across two surfaces. Instead, the sheet shows a compact "Your room"
- *   summary card with a "Change room" link that closes the sheet and
- *   scrolls the page to the RoomPicker. The guest gets full control without
- *   a redundant accordion inside a modal.
+ * Stay summary card — per-unit vs whole-property:
+ *   - Per-unit listings (hotels, guest houses): rich "Your room" card
+ *     echoing the RoomPicker selection — header with `YOUR ROOM` label +
+ *     `Change room →` link, thumbnail + title, bed/bath/guest specs, rate,
+ *     photo strip (up to 5 images), 2-line description. Gives the guest
+ *     visual confirmation of exactly what they picked before paying.
+ *   - Whole-property listings (apartments, villas, etc.): the sheet header
+ *     becomes the property title itself (no generic "Book your stay"),
+ *     plus a trust-forward "Entire property" card — location + property
+ *     type + specs (bed/bath/guest/furnished) + verified badge if verified
+ *     + rate. No photo strip — the property hero is visible dimmed behind
+ *     the sheet, so re-showing images would be noise.
  *
- *   For whole-property listings (`booking_model !== 'per_unit'`) no room
- *   summary is shown — the sheet is purely dates + guests + price + CTA.
+ * Room selection — single source of truth:
+ *   The page-level <RoomPicker /> is the SOLE writer of `selectedUnitId`.
+ *   The sheet shows the selection in the summary card; the `Change room`
+ *   link closes the sheet and scrolls back to the RoomPicker. No second
+ *   picker inside the sheet — no double-selection.
  *
  * Layout:
  *   ┌────────────────────────────────────────────────┐
  *   │  ░░░░░░░░░ dimmed page (top 8%) ░░░░░░░░░░░░░  │
  *   ├────────────────────────────────────────────────┤
  *   │              ▬▬▬▬ (drag handle)                │
- *   │  Book your stay                            ✕  │  ← pinned header
+ *   │  [title — "Book your stay" or property name] ✕ │
  *   ├────────────────────────────────────────────────┤
  *   │  ┌──────────────────────────────────────────┐ │
- *   │  │ Your room · Change                       │ │  ← compact summary (per-unit)
- *   │  │ [img] Standard Room 101   3,500 ETB/night│ │
+ *   │  │ YOUR ROOM · Change                       │ │
+ *   │  │ [img] Standard Room 101                  │ │
+ *   │  │       [bed]1 [bath]1 [guest]2            │ │
+ *   │  │       3,500 ETB / night                  │ │
+ *   │  │ [5-photo strip]                          │ │
+ *   │  │ Description (2-line clamp)               │ │
  *   │  └──────────────────────────────────────────┘ │
  *   │  [ BookingWidget — dates, guests, quote ]      │
  *   └────────────────────────────────────────────────┘
  *
  * Stacking:
  *   The sheet sits at `z-[80]` — deliberately BELOW the Modal primitive's
- *   `z-[90]`. This ensures that when the guest reserves a booking inside
- *   the sheet, the PaymentModal (which portals to `document.body`) renders
- *   ON TOP of the sheet, not behind it.
+ *   `z-[90]`. This ensures the PaymentModal renders ON TOP of the sheet.
  *
  * Behavior:
  *   - Backdrop click closes
  *   - Escape key closes
  *   - Body scroll locked while open
  *   - Sheet slides in from translateY(100%) → translateY(0)
- *   - Sheet has rounded top corners + shadow
- *   - No drag-to-dismiss gesture (dismiss via X, backdrop, or Escape)
  *
  * The `widget` prop is the shared <BookingWidget /> element passed by the
  * parent — same instance as the desktop widget (never mounted twice).
@@ -57,32 +64,46 @@
 'use client';
 
 import { useEffect } from 'react';
-import { X, ChevronRight, Bed } from 'lucide-react';
+import {
+  X,
+  ChevronRight,
+  Bed,
+  Bath,
+  Users,
+  MapPin,
+  Building2,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
 import Image from 'next/image';
 import { useI18n } from '@/hooks/useI18n.js';
+import { useConfig } from '@/hooks/useConfig.js';
 import { cn } from '@/lib/utils.js';
 
+/* ── Per-unit "Your room" card ──────────────────────────────────────────── */
+
 /**
- * Compact room summary row shown at the top of the sheet body.
- *
- * Displays the currently selected room (thumbnail + title + rate) and a
- * "Change" affordance. The Change action delegates to the parent's
- * `onChangeRoom` callback — the parent is responsible for closing the
- * sheet and scrolling the page back to the RoomPicker. Keeping the sheet
- * unaware of how "change" is implemented keeps both components decoupled.
+ * Rich room summary for per-unit bookings — mirrors the RoomPicker's
+ * selected card so the guest gets visual confirmation of what they picked
+ * right before paying.
  *
  * @param {object} props
- * @param {object} props.unit      — the selected unit row
- * @param {string} props.lang      — 'en' | 'am'
+ * @param {object} props.unit          — the selected unit row
+ * @param {string} props.lang          — 'en' | 'am'
  * @param {() => void} props.onChangeRoom
  * @param {(key: string, vars?: object) => string} props.t
  */
 function RoomSummaryCard({ unit, lang, onChangeRoom, t }) {
   const title = lang === 'am' && unit.title_am ? unit.title_am : unit.title_en;
-  const thumb = unit.images?.[0]?.url || '';
+  const description =
+    lang === 'am' && unit.description_am
+      ? unit.description_am
+      : unit.description_en;
+  const images = Array.isArray(unit.images) ? unit.images : [];
+  const thumb = images[0]?.url || '';
 
   return (
-    <div className="rounded-lg border border-border bg-neutral-50 dark:bg-neutral-800/40 overflow-hidden">
+    <div className="rounded-[var(--radius-md)] border border-border bg-bg overflow-hidden">
       {/* Header row — label + change link */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-border">
         <p className="text-[10px] font-extrabold text-muted uppercase tracking-wider">
@@ -98,35 +119,184 @@ function RoomSummaryCard({ unit, lang, onChangeRoom, t }) {
         </button>
       </div>
 
-      {/* Body row — thumbnail + title + rate */}
-      <div className="flex items-center gap-3 p-3">
-        <div className="relative w-12 h-12 rounded-md overflow-hidden bg-neutral-200 dark:bg-neutral-700 shrink-0">
+      {/* Summary row — thumbnail + title + specs + rate */}
+      <div className="flex items-start gap-3 p-3">
+        <div className="relative w-14 h-14 rounded-md overflow-hidden bg-neutral-100 dark:bg-neutral-800 shrink-0">
           {thumb ? (
             <Image
               src={thumb}
               alt={title}
               fill
-              sizes="48px"
+              sizes="56px"
               className="object-cover"
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-muted">
-              <Bed className="w-4 h-4" />
+              <Bed className="w-5 h-5" />
             </div>
           )}
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-fg truncate">{title}</p>
-          <p className="text-xs text-muted">
-            {Number(unit.nightly_rate).toLocaleString()} ETB /{' '}
-            {t('common.unit.night')}
+          <p className="text-sm font-extrabold text-fg leading-tight">
+            {title}
+          </p>
+          <div className="flex items-center gap-3 text-[11px] text-muted mt-1 flex-wrap">
+            <span className="inline-flex items-center gap-1">
+              <Bed className="w-3 h-3" />
+              {unit.bedrooms}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Bath className="w-3 h-3" />
+              {unit.bathrooms}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Users className="w-3 h-3" />
+              {unit.max_guests}
+            </span>
+          </div>
+          <p className="text-xs font-bold text-fg mt-1.5">
+            {Number(unit.nightly_rate).toLocaleString()} ETB{' '}
+            <span className="font-normal text-muted">
+              / {t('common.unit.night')}
+            </span>
           </p>
         </div>
+      </div>
+
+      {/* Photo strip — up to 5 images, horizontally scrollable */}
+      {images.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto scrollbar-hide px-3 pb-3">
+          {images.slice(0, 5).map((img, i) => (
+            <div
+              key={img.public_id || i}
+              className="relative w-20 h-16 rounded-md overflow-hidden bg-neutral-100 dark:bg-neutral-800 shrink-0"
+            >
+              <Image
+                src={img.url}
+                alt={img.alt || `${title} photo ${i + 1}`}
+                fill
+                sizes="80px"
+                className="object-cover"
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Description — 2-line clamp */}
+      {description && (
+        <div className="px-3 pb-3">
+          <p className="text-xs text-muted leading-relaxed line-clamp-2">
+            {description}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── Whole-property "Entire property" card ──────────────────────────────── */
+
+/**
+ * Trust-forward summary for whole-property bookings. No photo strip —
+ * the hero gallery is visible dimmed behind the sheet. Instead this card
+ * gives the guest *confidence signals*: where the property is, what type
+ * it is, how many people it fits, and whether it's verified.
+ *
+ * @param {object} props
+ * @param {object} props.listing
+ * @param {string} props.lang
+ * @param {(key: string, vars?: object) => string} props.t
+ * @param {Array<object>} props.propertyTypes  — from config
+ */
+function WholePropertySummaryCard({ listing, lang, t, propertyTypes }) {
+  const matchedType = propertyTypes.find(
+    (pt) => pt.value === listing.property_type
+  );
+  const typeLabel = matchedType
+    ? lang === 'am'
+      ? matchedType.label_am
+      : matchedType.label_en
+    : listing.property_type;
+
+  const cityLine = [listing.city, listing.subcity]
+    .filter(Boolean)
+    .join(', ');
+
+  return (
+    <div className="rounded-[var(--radius-md)] border border-border bg-bg overflow-hidden">
+      {/* Header row — "Entire property" label */}
+      <div className="flex items-center justify-between px-3 py-2 border-b border-border">
+        <p className="text-[10px] font-extrabold text-muted uppercase tracking-wider">
+          {t('listings.detail.entireProperty')}
+        </p>
+        {listing.is_verified && (
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600">
+            <ShieldCheck className="w-3 h-3" aria-hidden="true" />
+            {t('listings.detail.verifiedListing')}
+          </span>
+        )}
+      </div>
+
+      {/* Body — location + type + specs */}
+      <div className="p-3 space-y-2.5">
+        {/* Location */}
+        {cityLine && (
+          <div className="flex items-center gap-1.5 text-xs text-muted">
+            <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{cityLine}</span>
+          </div>
+        )}
+
+        {/* Type chip */}
+        {listing.property_type && (
+          <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-neutral-100 dark:bg-neutral-800 text-[11px] font-bold text-fg">
+            <Building2 className="w-3 h-3" aria-hidden="true" />
+            {typeLabel}
+          </div>
+        )}
+
+        {/* Specs row — bed / bath / guests / furnished */}
+        <div className="flex items-center gap-3 text-xs text-fg flex-wrap">
+          <span className="inline-flex items-center gap-1 font-semibold">
+            <Bed className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
+            {listing.bedrooms}{' '}
+            {listing.bedrooms === 1
+              ? t('common.unit.bedroom')
+              : t('common.unit.bedrooms')}
+          </span>
+          <span className="inline-flex items-center gap-1 font-semibold">
+            <Bath className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
+            {listing.bathrooms}{' '}
+            {listing.bathrooms === 1
+              ? t('common.unit.bathroom')
+              : t('common.unit.bathrooms')}
+          </span>
+          <span className="inline-flex items-center gap-1 font-semibold">
+            <Users className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
+            {listing.max_guests}{' '}
+            {listing.max_guests === 1
+              ? t('common.unit.guest')
+              : t('common.unit.guests')}
+          </span>
+        </div>
+
+        {/* Furnishing badge */}
+        {typeof listing.is_furnished === 'boolean' && (
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted">
+            <Sparkles className="w-3 h-3" aria-hidden="true" />
+            {listing.is_furnished
+              ? t('listings.detail.furnished')
+              : t('listings.detail.unfurnished')}
+          </div>
+        )}
       </div>
     </div>
   );
 }
+
+/* ── Main component ────────────────────────────────────────────────────── */
 
 /**
  * @param {object} props
@@ -146,6 +316,7 @@ export default function BookingSheet({
   widget,
 }) {
   const { t, lang } = useI18n();
+  const { get } = useConfig();
 
   /* Escape closes the sheet */
   useEffect(() => {
@@ -168,7 +339,16 @@ export default function BookingSheet({
   }, [open]);
 
   const isPerUnit = listing.booking_model === 'per_unit';
-  const showRoomSummary = isPerUnit && !!selectedUnit;
+  const showRoomCard = isPerUnit && !!selectedUnit;
+
+  const propertyTypes = get('features.property_types_list', []) || [];
+
+  /* Header title — property name for whole-property, generic for per-unit */
+  const listingTitle =
+    lang === 'am' && listing.title_am ? listing.title_am : listing.title_en;
+  const headerTitle = isPerUnit
+    ? t('listings.detail.bookingSheetTitle')
+    : listingTitle;
 
   return (
     <div
@@ -214,7 +394,7 @@ export default function BookingSheet({
             id="booking-sheet-title"
             className="text-base font-extrabold text-fg truncate"
           >
-            {t('listings.detail.bookingSheetTitle')}
+            {headerTitle}
           </h2>
           <button
             type="button"
@@ -228,14 +408,21 @@ export default function BookingSheet({
 
         {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5 scrollbar-thin">
-          {showRoomSummary && (
+          {showRoomCard ? (
             <RoomSummaryCard
               unit={selectedUnit}
               lang={lang}
               onChangeRoom={onChangeRoom}
               t={t}
             />
-          )}
+          ) : !isPerUnit ? (
+            <WholePropertySummaryCard
+              listing={listing}
+              lang={lang}
+              t={t}
+              propertyTypes={propertyTypes}
+            />
+          ) : null}
 
           <div>{widget}</div>
         </div>
