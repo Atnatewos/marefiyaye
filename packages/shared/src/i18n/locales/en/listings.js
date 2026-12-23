@@ -5,18 +5,13 @@
  * Scope: property cards, detail page, amenities, house rules, and the
  * search cascade + when panel chrome.
  *
- * The `searchCascade` block is used by the location cascade component in the
- * Airbnb-style "Where" panel. Keys:
- *   - search, searchRegions, searchZones, searchCities, searchSubcities,
- *     searchWoredas      → typeahead placeholder per drill level
- *   - anyAt              → the "Any in <Level>" stop row (interpolates {level})
- *   - noResults          → empty typeahead state
- *   - suggestedDestinations → panel header for the Airbnb-style suggestion list
- *   - nearby / nearbySubtitle → the "Nearby — Find what's around you" row
- *   - regionSubtitle     → fallback subtitle when a region has no neighbourhood override
- *
- * The `searchWhen` block is used by the long-term "When" panel.
+ * New in this batch:
+ *   - `detail.propertyType` — label for the type chip
+ *   - `detail.bookingModelWhole` / `bookingModelPerUnit` — labels
+ *   - `detail.roomsComingSoon` — the hint shown on per-unit detail pages
+ *   - `type.<Value>` — fallback labels when config isn't loaded
  */
+
 export default {
   listings: {
     card: {
@@ -41,6 +36,14 @@ export default {
       flexibleCancellationDesc: 'Cancel up to 24 hours before check-in for a full refund on short stays.',
       bankGuarantee: 'Direct Bank Guarantee',
       bankGuaranteeDesc: 'Funds are held securely by MAREFIYAYE until successful check-in.',
+      propertyType: 'Property type',
+      bookingModelWhole: 'Whole property',
+      bookingModelPerUnit: 'Per-unit (rooms)',
+      roomsComingSoon: 'Room selection coming soon',
+      chooseRoom: 'Choose your room',
+      chooseRoomHint: '{count} rooms available',
+      selectRoom: 'Select',
+      roomSelected: 'Selected',
     },
     highlight: {
       workspace: 'Dedicated Workspace & Generator Backup',
@@ -76,6 +79,42 @@ export default {
       reserveCta: 'Reserve & Pay via Bank Transfer',
       paymentNote: 'Direct manual payment with CBE, Telebirr, or CBE Birr receipt proof.',
       totalAmount: 'Total Amount',
+    },
+    /**
+     * Fallback labels for property types. The primary source of truth is
+     * `features.property_types_list` in the config — these keys are only
+     * used if config lookup returns nothing (e.g. before the config loads
+     * on a first render). Keys use the value with `&` replaced by `_` and
+     * spaces preserved (i18n key lookup handles spaces fine).
+     */
+    type: {
+      'Apartment':         'Apartment',
+      'Villa':             'Villa',
+      'Condo':             'Condo',
+      'Studio':            'Studio',
+      'Townhouse':         'Townhouse',
+      'Bungalow':          'Bungalow',
+      'Cottage':           'Cottage',
+      'Cabin':             'Cabin',
+      'Penthouse':         'Penthouse',
+      'Loft':              'Loft',
+      'Farmhouse':         'Farmhouse',
+      'Chalet':            'Chalet',
+      'Traditional House': 'Traditional House',
+      'Tukul':             'Tukul',
+      'Gojjo':             'Gojjo',
+      'Office Space':      'Office Space',
+      'Shop':              'Shop / Retail',
+      'Warehouse':         'Warehouse',
+      'Co-working Space':  'Co-working Space',
+      'Hotel':             'Hotel',
+      'Motel':             'Motel',
+      'Resort':            'Resort',
+      'Lodge':             'Lodge',
+      'Pension':           'Pension',
+      'Hostel':            'Hostel',
+      'Guest House':       'Guest House',
+      'Bed & Breakfast':   'Bed & Breakfast',
     },
   },
 

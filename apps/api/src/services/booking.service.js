@@ -4,37 +4,32 @@
  * Path: apps/api/src/services/booking.service.js
  *
  * Purpose:
- *   Business logic for creating and pricing bookings. Handles:
- *     - short-term (nights) vs long-term (months) pricing
- *     - guest capacity checks
- *     - min/max duration enforcement from settings
- *     - cleaning fee + service fee calculation
- *     - commission resolution (frozen at creation)
- *     - booking code generation
- *     - notification dispatch on every lifecycle transition
+ *   Business logic for creating and pricing bookings. Handles both:
+ *     - Whole-property bookings (unit_id NULL) — pricing from the listing
+ *     - Per-unit bookings (unit_id SET) — pricing from the unit
  *
- * Concurrency:
- *   Date-overlap protection is enforced at the database layer by the
- *   `bookings_no_overlap` exclusion constraint (migration 015). This service
- *   translates the resulting Postgres error (code 23P01) into a user-facing
- *   `booking.dates_unavailable` AppError.
+ *   The listing is always loaded so we can look up its booking_model and
+ *   commission_override. When unit_id is provided we validate:
+ *     - the listing is per_unit
+ *     - the unit belongs to the listing
+ *     - the unit is active
  *
- * Notification contract:
- *   Every notification call is wrapped in try/catch — a notification failure
- *   must never abort the underlying booking operation.
+ *   Pricing/availability read from the unit when unit_id is present; the
+ *   `bookings_no_overlap_unit` constraint (migration 029) enforces overlap
+ *   per-unit at the DB level.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
 import dayjs from 'dayjs';
 import bookingModel from '../models/booking.model.js';
 import listingModel from '../models/listing.model.js';
+import listingUnitModel from '../models/listingUnit.model.js';
 import configService from './config.service.js';
 import commissionService from './commission.service.js';
 import notificationService from './notification.service.js';
 import { AppError } from '../middleware/error.middleware.js';
 import { logger } from '../utils/logger.js';
-
-/* ── Constants ───────────────────────────────────────────────────────────── */
+import { BOOKING_MODELS } from '../config/constants.js';
 
 const PG_EXCLUSION_VIOLATION = '23P01';
 
@@ -47,7 +42,77 @@ function nightsBetween(checkIn, checkOut) {
   return diff > 0 ? diff : 0;
 }
 
-async function assertQuoteIsValid({ listing, quote }) {
+/**
+ * Resolves the pricing source for a booking quote: either the listing
+ * (whole_property) or the unit (per_unit). Returns the source row plus
+ * a normalized pricing shape so downstream code stays unit-agnostic.
+ *
+ * @param {object} params
+ * @param {object} params.listing
+ * @param {string|undefined} params.unitId
+ * @returns {Promise<{ source: object, shortRate: number, longRate: number, maxGuests: number, currency: string, sourceType: 'unit'|'listing' }>}
+ */
+async function resolvePricingSource({ listing, unitId }) {
+  if (!unitId) {
+    if (listing.booking_model === BOOKING_MODELS.PER_UNIT) {
+      throw new AppError({
+        status: 400,
+        code: 'booking.unit_required',
+        message: 'errors.booking.unitRequired',
+      });
+    }
+    return {
+      source: listing,
+      shortRate: Number(listing.short_rate),
+      longRate: Number(listing.long_rate),
+      maxGuests: listing.max_guests,
+      currency: listing.currency || 'ETB',
+      sourceType: 'listing',
+    };
+  }
+
+  if (listing.booking_model !== BOOKING_MODELS.PER_UNIT) {
+    throw new AppError({
+      status: 400,
+      code: 'booking.unit_not_allowed',
+      message: 'errors.booking.unitNotAllowed',
+    });
+  }
+
+  const unit = await listingUnitModel.findById(unitId);
+  if (!unit) {
+    throw new AppError({
+      status: 404,
+      code: 'booking.unit_not_found',
+      message: 'errors.notFound',
+    });
+  }
+  if (unit.listing_id !== listing.id) {
+    throw new AppError({
+      status: 400,
+      code: 'booking.unit_mismatch',
+      message: 'errors.validation',
+    });
+  }
+  if (!unit.is_active) {
+    throw new AppError({
+      status: 400,
+      code: 'booking.unit_inactive',
+      message: 'errors.booking.unitInactive',
+    });
+  }
+
+  return {
+    source: unit,
+    shortRate: Number(unit.nightly_rate),
+    longRate: Number(unit.monthly_rate),
+    maxGuests: unit.max_guests,
+    currency: unit.currency || 'ETB',
+    sourceType: 'unit',
+  };
+}
+
+async function assertQuoteIsValid({ pricing, quote }) {
   const minNights = await configService.getValue('booking.min_nights');
   const maxNights = await configService.getValue('booking.max_nights');
   const minMonths = await configService.getValue('booking.min_months');
@@ -57,7 +122,7 @@ async function assertQuoteIsValid({ listing, quote }) {
   const guests = quote.guests || { adults: 1, children: 0, infants: 0 };
   const totalGuests = (guests.adults || 0) + (guests.children || 0);
 
-  const capacity = listing.max_guests || defaultMaxGuests;
+  const capacity = pricing.maxGuests || defaultMaxGuests;
   if (totalGuests > capacity) {
     throw new AppError({
       status: 400,
@@ -108,8 +173,8 @@ async function assertQuoteIsValid({ listing, quote }) {
   }
 }
 
-async function computeQuote({ listing, quote }) {
-  await assertQuoteIsValid({ listing, quote });
+async function computeQuote({ listing, pricing, quote }) {
+  await assertQuoteIsValid({ pricing, quote });
 
   let quantity;
   let unitRate;
@@ -118,24 +183,29 @@ async function computeQuote({ listing, quote }) {
 
   if (quote.rent_mode === 'short') {
     quantity = nightsBetween(quote.check_in, quote.check_out);
-    unitRate = Number(listing.short_rate);
+    unitRate = pricing.shortRate;
     subtotal = unitRate * quantity;
     cleaningFee = await configService.getValue('booking.default_cleaning_fee_short');
   } else {
     quantity = Number(quote.months);
-    unitRate = Number(listing.long_rate);
+    unitRate = pricing.longRate;
     subtotal = unitRate * quantity;
     cleaningFee = await configService.getValue('booking.default_cleaning_fee_long');
   }
 
+  /* Commission: unit inherits the listing-level override. */
+  const commissionOverride =
+    pricing.sourceType === 'unit'
+      ? listing.commission_override
+      : listing.commission_override;
+
   const { rate: commissionRate, amount: commissionAmount } =
     await commissionService.resolveCommission({
       subtotal,
-      override: listing.commission_override,
+      override: commissionOverride,
     });
 
   const serviceFee = commissionAmount;
-
   const total = subtotal + Number(cleaningFee) + Number(serviceFee);
 
   return {
@@ -148,7 +218,9 @@ async function computeQuote({ listing, quote }) {
     commission_rate: commissionRate,
     commission_amount: commissionAmount,
     total,
-    currency: listing.currency || 'ETB',
+    currency: pricing.currency,
+    source_type: pricing.sourceType,
+    unit_id: pricing.sourceType === 'unit' ? pricing.source.id : null,
   };
 }
 
@@ -163,8 +235,8 @@ export async function quote(quote) {
       message: 'errors.listing.notFound',
     });
   }
-
-  return computeQuote({ listing, quote });
+  const pricing = await resolvePricingSource({ listing, unitId: quote.unit_id });
+  return computeQuote({ listing, pricing, quote });
 }
 
 /* ── Create Booking ──────────────────────────────────────────────────────── */
@@ -179,13 +251,15 @@ export async function createBooking({ guestId, quote: input }) {
     });
   }
 
-  const computed = await computeQuote({ listing, quote: input });
+  const pricing = await resolvePricingSource({ listing, unitId: input.unit_id });
+  const computed = await computeQuote({ listing, pricing, quote: input });
 
   let booking;
   try {
     booking = await bookingModel.create({
       listing_id: listing.id,
       guest_id: guestId,
+      unit_id: pricing.sourceType === 'unit' ? pricing.source.id : null,
       rent_mode: computed.rent_mode,
       check_in: input.check_in,
       check_out: input.check_out,
@@ -205,6 +279,7 @@ export async function createBooking({ guestId, quote: input }) {
     if (err.code === PG_EXCLUSION_VIOLATION) {
       logger.warn('[booking] dates unavailable (race)', {
         listingId: listing.id,
+        unitId: input.unit_id || null,
         checkIn: input.check_in,
         checkOut: input.check_out,
       });
@@ -221,15 +296,19 @@ export async function createBooking({ guestId, quote: input }) {
     booking_id: booking.id,
     actor_id: guestId,
     event_type: 'booking.created',
-    payload: { quote: computed },
+    payload: { quote: computed, unit_id: booking.unit_id },
   });
 
   try {
     const hostUserId = listing.host_user_id || listing.host_id || null;
     if (hostUserId) {
+      const listingTitle =
+        pricing.sourceType === 'unit'
+          ? `${listing.title_en} — ${pricing.source.title_en}`
+          : listing.title_en;
       await notificationService.notifyBookingCreated({
         userId: hostUserId,
-        listingTitle: listing.title_en,
+        listingTitle,
         bookingId: booking.id,
       });
     }
@@ -245,6 +324,7 @@ export async function createBooking({ guestId, quote: input }) {
     code: booking.code,
     guestId,
     total: computed.total,
+    unitId: booking.unit_id,
   });
 
   return { booking, quote: computed };
@@ -264,9 +344,6 @@ export async function getByIdForGuest(id, guestId) {
   return booking;
 }
 
-/**
- * Admin read — returns the full booking regardless of ownership.
- */
 export async function getByIdForAdmin(id) {
   const booking = await bookingModel.findById(id);
   if (!booking) {

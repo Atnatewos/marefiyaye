@@ -1,18 +1,16 @@
 // /**
 //  * ─────────────────────────────────────────────────────────────────────────────
-//  * MAREFIYAYE WEB — ListingForm (Config-Driven)
+//  * MAREFIYAYE WEB — ListingForm (Config-Driven + Location Cascade)
 //  * Path: apps/web/src/components/host/ListingForm.jsx
 //  *
 //  * Purpose:
-//  *   Full listing creation form. Every dynamic option (amenities, property
-//  *   types) reads from `useConfig()` — the same admin-editable settings that
-//  *   power the rest of the platform. Admins can add new amenities from the
-//  *   God Panel without a code change.
+//  *   Full listing creation form. Location uses the cascade dropdown so hosts
+//  *   pick a canonical region → zone → city → subcity → woreda path instead of
+//  *   typing free text. The `city` field is auto-filled from the deepest
+//  *   selected level for legacy compatibility.
 //  *
-//  *   Icon resolution:
-//  *     Each amenity in `features.amenities_list` carries an `icon` field
-//  *     with a kebab-case Lucide icon name. The `ICON_MAP` below resolves
-//  *     it. Unknown names fall back to a generic check icon.
+//  *   Every other dynamic option (amenities, property types) reads from
+//  *   `useConfig()`.
 //  * ─────────────────────────────────────────────────────────────────────────────
 //  */
 
@@ -31,17 +29,14 @@
 // import { useConfig } from '@/hooks/useConfig.js';
 // import { useToast } from '@/hooks/useToast.js';
 // import { useConfirm } from '@/hooks/useConfirm.js';
+// import { useLocationHierarchy } from '@/hooks/useLocationHierarchy.js';
 // import { Input, Textarea, Select, Button, Card } from '@/components/ui';
 // import ImageUploader from '@/components/upload/ImageUploader.jsx';
+// import LocationCascade from '@/components/location/LocationCascade.jsx';
 // import { cn } from '@/lib/utils.js';
 
 // /* ── Icon resolver ──────────────────────────────────────────────────────── */
 
-// /**
-//  * Maps a Lucide icon name (kebab-case) to the component. Only icons used
-//  * by default amenities are mapped here — extend this map to support new
-//  * icons as admins add them via the God Panel.
-//  */
 // const ICON_MAP = {
 //   wifi: Wifi,
 //   car: Car,
@@ -61,6 +56,7 @@
 // export default function ListingForm() {
 //   const { t, lang } = useI18n();
 //   const { get } = useConfig();
+//   const { findByCode } = useLocationHierarchy();
 //   const toast = useToast();
 //   const confirm = useConfirm();
 //   const router = useRouter();
@@ -81,7 +77,13 @@
 //     title_am: '',
 //     description_en: '',
 //     city: '',
+//     subcity: '',
 //     address: '',
+//     region_code: '',
+//     zone_code: '',
+//     city_code: '',
+//     subcity_code: '',
+//     woreda_code: '',
 //     property_type: propertyTypes[0]?.value || 'Apartment',
 //     bedrooms: 1,
 //     bathrooms: 1,
@@ -94,6 +96,41 @@
 //   });
 
 //   const update = (key, value) => setForm((f) => ({ ...f, [key]: value }));
+
+//   /* ── Handle cascade selection ── */
+//   const handleLocationChange = (next) => {
+//     /* Resolve display city / subcity from the deepest selected code */
+//     const deepest =
+//       next.woreda ||
+//       next.subcity ||
+//       next.city ||
+//       next.zone ||
+//       next.region ||
+//       null;
+
+//     let city = form.city;
+//     let subcity = form.subcity;
+
+//     if (deepest) {
+//       const node = findByCode(deepest);
+//       if (node) {
+//         if (node.level === 'city') city = node.name_en;
+//         else if (node.level === 'subcity') subcity = node.name_en;
+//         else if (node.level === 'region') city = node.name_en;
+//       }
+//     }
+
+//     setForm((f) => ({
+//       ...f,
+//       region_code: next.region || '',
+//       zone_code: next.zone || '',
+//       city_code: next.city || '',
+//       subcity_code: next.subcity || '',
+//       woreda_code: next.woreda || '',
+//       city,
+//       subcity,
+//     }));
+//   };
 
 //   const toggleAmenity = (value) => {
 //     setForm((f) => ({
@@ -118,6 +155,11 @@
 //       long_rate: Number(form.long_rate),
 //     };
 
+//     /* Filter out empty string location codes so validators only see non-empty */
+//     for (const key of ['region_code', 'zone_code', 'city_code', 'subcity_code', 'woreda_code']) {
+//       if (!payload[key]) delete payload[key];
+//     }
+
 //     const parsed = safeParseWithI18nKeys(listingCreateSchema, payload);
 //     if (!parsed.success) {
 //       setFieldErrors({ [parsed.field || 'title_en']: parsed.error });
@@ -125,7 +167,6 @@
 //       return;
 //     }
 
-//     /* Ask before publishing — this is an irreversible visible action */
 //     const ok = await confirm({
 //       title: t('host.newListing.confirmTitle'),
 //       description: t('host.newListing.confirmDesc', {
@@ -144,6 +185,15 @@
 //     toast.success(t('host.newListing.success'));
 //     router.push('/host/dashboard');
 //     router.refresh();
+//   };
+
+//   /* Current selection for cascade display */
+//   const cascadeValue = {
+//     region: form.region_code,
+//     zone: form.zone_code,
+//     city: form.city_code,
+//     subcity: form.subcity_code,
+//     woreda: form.woreda_code,
 //   };
 
 //   return (
@@ -184,23 +234,35 @@
 //             value={form.property_type}
 //             onChange={(e) => update('property_type', e.target.value)}
 //           />
-//           <div className="grid sm:grid-cols-2 gap-4">
-//             <Input
-//               label={t('host.newListing.field.city')}
-//               leftIcon={MapPin}
-//               value={form.city}
-//               onChange={(e) => update('city', e.target.value)}
-//               placeholder="Bole, Addis Ababa"
-//               error={fieldErrors.city ? t(fieldErrors.city) : ''}
-//               required
+
+//           {/* Location cascade */}
+//           <div className="space-y-2">
+//             <label className="block text-sm font-bold text-fg">
+//               {t('host.newListing.field.location')}
+//               <span className="text-red-600 ml-0.5">*</span>
+//             </label>
+//             <LocationCascade
+//               value={cascadeValue}
+//               onChange={handleLocationChange}
+//               inline
+//               allowStop
+//               levels={['region', 'zone', 'city', 'subcity', 'woreda']}
+//               className="border border-border rounded-md"
 //             />
-//             <Input
-//               label={t('host.newListing.field.address')}
-//               value={form.address}
-//               onChange={(e) => update('address', e.target.value)}
-//               placeholder="Street, landmark"
-//             />
+//             {fieldErrors.city && (
+//               <p className="text-xs font-semibold text-red-600">{t(fieldErrors.city)}</p>
+//             )}
 //           </div>
+
+//           {/* Free-text street address */}
+//           <Input
+//             label={t('host.newListing.field.address')}
+//             leftIcon={MapPin}
+//             value={form.address}
+//             onChange={(e) => update('address', e.target.value)}
+//             placeholder="Street, landmark"
+//           />
+
 //           <div className="grid grid-cols-3 gap-4">
 //             <Input
 //               label={t('host.newListing.field.bedrooms')}
@@ -242,7 +304,7 @@
 //         </Card.Content>
 //       </Card>
 
-//       {/* ── Section 2 — Amenities (config-driven) ── */}
+//       {/* ── Section 2 — Amenities ── */}
 //       <Card>
 //         <Card.Header>
 //           <Card.Title>{t('host.newListing.amenitiesTitle')}</Card.Title>
@@ -338,12 +400,7 @@
 //       )}
 
 //       <div className="flex gap-3 justify-end">
-//         <Button
-//           type="button"
-//           variant="secondary"
-//           onClick={() => router.back()}
-//           disabled={submitting}
-//         >
+//         <Button type="button" variant="secondary" onClick={() => router.back()} disabled={submitting}>
 //           {t('common.button.cancel')}
 //         </Button>
 //         <Button type="submit" variant="primary" loading={submitting}>
@@ -353,6 +410,9 @@
 //     </form>
 //   );
 // }
+
+
+
 
 
 
@@ -390,6 +450,16 @@
  *
  *   Every other dynamic option (amenities, property types) reads from
  *   `useConfig()`.
+ *
+ * Booking model badge:
+ *   Below the property type dropdown, a read-only badge shows the derived
+ *   booking model ("Whole property" or "Per-unit — rooms coming soon"). The
+ *   badge updates reactively as the host picks different types — it's never
+ *   editable directly, since the value derives from `features.property_types_list`
+ *   in `@marefiyaye/shared/config`.
+ *
+ *   For per-unit types (hotel, guest house, etc.) the rates section shows a
+ *   hint that room management will be enabled after the listing is approved.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -401,8 +471,10 @@ import {
   Bed, Bath, Users, MapPin,
   Wifi, Car, Zap, Shield, Tv, Utensils, Sparkles, Waves,
   WashingMachine, Wind, MoveUp, Droplet, CheckCircle2,
+  Building2, Clock,
 } from 'lucide-react';
 import { listingCreateSchema, safeParseWithI18nKeys } from '@marefiyaye/shared/validators';
+import { BOOKING_MODELS } from '@marefiyaye/shared/constants';
 import api from '@/lib/api.js';
 import { useI18n } from '@/hooks/useI18n.js';
 import { useConfig } from '@/hooks/useConfig.js';
@@ -446,7 +518,8 @@ export default function ListingForm() {
 
   /* ── Config-driven lists ── */
   const amenities = get('features.amenities_list', []) || [];
-  const propertyTypes = (get('features.property_types_list', []) || []).map((pt) => ({
+  const propertyTypesRaw = get('features.property_types_list', []) || [];
+  const propertyTypes = propertyTypesRaw.map((pt) => ({
     value: pt.value,
     label: lang === 'am' ? pt.label_am : pt.label_en,
   }));
@@ -476,9 +549,16 @@ export default function ListingForm() {
 
   const update = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
+  /* ── Derived booking model for the currently selected property type ── */
+  const selectedTypeEntry = propertyTypesRaw.find(
+    (pt) => pt.value === form.property_type
+  );
+  const derivedBookingModel =
+    selectedTypeEntry?.booking_model || BOOKING_MODELS.WHOLE_PROPERTY;
+  const isPerUnit = derivedBookingModel === BOOKING_MODELS.PER_UNIT;
+
   /* ── Handle cascade selection ── */
   const handleLocationChange = (next) => {
-    /* Resolve display city / subcity from the deepest selected code */
     const deepest =
       next.woreda ||
       next.subcity ||
@@ -553,6 +633,7 @@ export default function ListingForm() {
         rate: form.short_rate,
       }),
       confirmLabel: t('host.newListing.submit'),
+      cancelLabel: t('admin.action.keepEditing'),
       variant: 'primary',
       onConfirm: async () => {
         await api.post('/host/listings', parsed.data);
@@ -607,12 +688,37 @@ export default function ListingForm() {
             error={fieldErrors.description_en ? t(fieldErrors.description_en) : ''}
             required
           />
-          <Select
-            label={t('host.newListing.field.propertyType')}
-            options={propertyTypes}
-            value={form.property_type}
-            onChange={(e) => update('property_type', e.target.value)}
-          />
+
+          <div>
+            <Select
+              label={t('host.newListing.field.propertyType')}
+              options={propertyTypes}
+              value={form.property_type}
+              onChange={(e) => update('property_type', e.target.value)}
+            />
+
+            {/* Read-only booking model badge — derived from property type */}
+            <div
+              className={cn(
+                'mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold',
+                isPerUnit
+                  ? 'bg-info-bg text-info-fg'
+                  : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300'
+              )}
+            >
+              {isPerUnit ? (
+                <>
+                  <Clock className="w-3.5 h-3.5" />
+                  {t('host.newListing.bookingModelPerUnitBadge')}
+                </>
+              ) : (
+                <>
+                  <Building2 className="w-3.5 h-3.5" />
+                  {t('host.newListing.bookingModelWholeBadge')}
+                </>
+              )}
+            </div>
+          </div>
 
           {/* Location cascade */}
           <div className="space-y-2">
@@ -633,7 +739,6 @@ export default function ListingForm() {
             )}
           </div>
 
-          {/* Free-text street address */}
           <Input
             label={t('host.newListing.field.address')}
             leftIcon={MapPin}
@@ -726,27 +831,38 @@ export default function ListingForm() {
           <Card.Title>{t('host.newListing.ratesTitle')}</Card.Title>
           <Card.Description>{t('host.newListing.ratesSubtitle')}</Card.Description>
         </Card.Header>
-        <Card.Content className="grid sm:grid-cols-2 gap-4">
-          <Input
-            label={t('host.newListing.field.shortRate')}
-            type="number"
-            min={0}
-            placeholder="4500"
-            value={form.short_rate}
-            onChange={(e) => update('short_rate', e.target.value)}
-            error={fieldErrors.short_rate ? t(fieldErrors.short_rate) : ''}
-            required
-          />
-          <Input
-            label={t('host.newListing.field.longRate')}
-            type="number"
-            min={0}
-            placeholder="85000"
-            value={form.long_rate}
-            onChange={(e) => update('long_rate', e.target.value)}
-            error={fieldErrors.long_rate ? t(fieldErrors.long_rate) : ''}
-            required
-          />
+        <Card.Content className="space-y-4">
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Input
+              label={t('host.newListing.field.shortRate')}
+              type="number"
+              min={0}
+              placeholder="4500"
+              value={form.short_rate}
+              onChange={(e) => update('short_rate', e.target.value)}
+              error={fieldErrors.short_rate ? t(fieldErrors.short_rate) : ''}
+              required
+            />
+            <Input
+              label={t('host.newListing.field.longRate')}
+              type="number"
+              min={0}
+              placeholder="85000"
+              value={form.long_rate}
+              onChange={(e) => update('long_rate', e.target.value)}
+              error={fieldErrors.long_rate ? t(fieldErrors.long_rate) : ''}
+              required
+            />
+          </div>
+
+          {isPerUnit && (
+            <div className="flex items-start gap-2 p-3 rounded-md bg-info-bg text-info-fg text-xs font-semibold">
+              <Clock className="w-4 h-4 shrink-0 mt-0.5" />
+              <span className="leading-relaxed">
+                {t('host.newListing.bookingModelPerUnitHint')}
+              </span>
+            </div>
+          )}
         </Card.Content>
       </Card>
 

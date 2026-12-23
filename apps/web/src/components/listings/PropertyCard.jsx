@@ -4,57 +4,37 @@
 //  * Path: apps/web/src/components/listings/PropertyCard.jsx
 //  *
 //  * Purpose:
-//  *   Airbnb-style property card. On hover:
-//  *     - Card lifts slightly (translate-y)
-//  *     - Image zooms (scale-105)
-//  *     - Shadow deepens
-//  *   Matches the interaction feel of the detail page gallery.
+//  *   Airbnb-style property card. Heart state is driven by FavoritesContext,
+//  *   so it stays in sync across home, /stays, /saved, search results, and
+//  *   anywhere else this card renders.
 //  * ─────────────────────────────────────────────────────────────────────────────
 //  */
 
 // 'use client';
 
 // import Link from 'next/link';
-// import { useState } from 'react';
 // import Image from 'next/image';
 // import { Heart } from 'lucide-react';
-// import { useI18n } from '../../hooks/useI18n.js';
-// import { useAuth } from '../../hooks/useAuth.js';
-// import { useToast } from '../../hooks/useToast.js';
-// import api from '../../lib/api.js';
-// import { cn } from '../../lib/utils.js';
+// import { useI18n } from '@/hooks/useI18n.js';
+// import { useFavorites } from '@/hooks/useFavorites.js';
+// import { cn } from '@/lib/utils.js';
 
-// export default function PropertyCard({ listing, initialSaved = false }) {
+// export default function PropertyCard({ listing }) {
 //   const { lang, t } = useI18n();
-//   const { isAuthenticated } = useAuth();
-//   const toast = useToast();
-//   const [saved, setSaved] = useState(initialSaved);
-//   const [busy, setBusy] = useState(false);
+//   const { isFavorite, isPending, toggleFavorite } = useFavorites();
 
-//   const title = lang === 'am' && listing.title_am ? listing.title_am : listing.title_en;
+//   const saved = isFavorite(listing.id);
+//   const busy = isPending(listing.id);
+
+//   const title =
+//     lang === 'am' && listing.title_am ? listing.title_am : listing.title_en;
 //   const image = listing.images?.[0]?.url || '';
 
 //   const handleSave = async (e) => {
 //     e.preventDefault();
 //     e.stopPropagation();
-//     if (!isAuthenticated) {
-//       toast.info('Log in to save stays');
-//       return;
-//     }
 //     if (busy) return;
-
-//     const next = !saved;
-//     setSaved(next);
-//     setBusy(true);
-//     try {
-//       if (next) await api.post(`/me/favorites/${listing.id}`);
-//       else await api.delete(`/me/favorites/${listing.id}`);
-//     } catch {
-//       setSaved(!next);
-//       toast.error('Could not update favorites');
-//     } finally {
-//       setBusy(false);
-//     }
+//     await toggleFavorite(listing.id);
 //   };
 
 //   return (
@@ -89,8 +69,10 @@
 //         <button
 //           type="button"
 //           onClick={handleSave}
+//           disabled={busy}
 //           aria-label={saved ? 'Remove from saved' : 'Save stay'}
-//           className="absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center hover:scale-110 transition-transform"
+//           aria-pressed={saved}
+//           className="absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center hover:scale-110 transition-transform disabled:opacity-70"
 //         >
 //           <Heart
 //             className={cn(
@@ -144,6 +126,7 @@
 
 
 
+
 /**
  * ─────────────────────────────────────────────────────────────────────────────
  * MAREFIYAYE WEB — PropertyCard
@@ -153,6 +136,17 @@
  *   Airbnb-style property card. Heart state is driven by FavoritesContext,
  *   so it stays in sync across home, /stays, /saved, search results, and
  *   anywhere else this card renders.
+ *
+ * Property type pill:
+ *   Shows the property type inline next to the city. `Apartment` is skipped
+ *   (the common type — no signal added). Multi-unit types (Hotel, Guest
+ *   House, etc.) additionally show "· N rooms" once the units model is
+ *   active; for now they show just the type name.
+ *
+ *   Label is pulled from the config (`features.property_types_list`) using
+ *   the current language — so an admin-added type renders without code
+ *   changes. Falls back to `listings.type.<value>` i18n key if the config
+ *   isn't loaded yet.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -163,10 +157,16 @@ import Image from 'next/image';
 import { Heart } from 'lucide-react';
 import { useI18n } from '@/hooks/useI18n.js';
 import { useFavorites } from '@/hooks/useFavorites.js';
+import { useConfig } from '@/hooks/useConfig.js';
+import { BOOKING_MODELS } from '@marefiyaye/shared/constants';
 import { cn } from '@/lib/utils.js';
+
+/* Types whose pill we skip — the common type adds noise without signal. */
+const SKIP_PILL_TYPES = new Set(['Apartment']);
 
 export default function PropertyCard({ listing }) {
   const { lang, t } = useI18n();
+  const { get } = useConfig();
   const { isFavorite, isPending, toggleFavorite } = useFavorites();
 
   const saved = isFavorite(listing.id);
@@ -175,6 +175,20 @@ export default function PropertyCard({ listing }) {
   const title =
     lang === 'am' && listing.title_am ? listing.title_am : listing.title_en;
   const image = listing.images?.[0]?.url || '';
+
+  /* Resolve the property type label from config (falls back to i18n key) */
+  const propertyTypes = get('features.property_types_list', []) || [];
+  const matchedType = propertyTypes.find((pt) => pt.value === listing.property_type);
+  const typeLabel = matchedType
+    ? lang === 'am'
+      ? matchedType.label_am
+      : matchedType.label_en
+    : listing.property_type;
+
+  const showTypePill =
+    listing.property_type && !SKIP_PILL_TYPES.has(listing.property_type);
+
+  const isPerUnit = listing.booking_model === BOOKING_MODELS.PER_UNIT;
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -233,8 +247,20 @@ export default function PropertyCard({ listing }) {
 
       {/* Card body */}
       <div className="flex flex-col space-y-1">
-        <div className="flex items-center justify-between text-xs">
+        <div className="flex items-center justify-between text-xs gap-2">
           <span className="font-bold text-fg line-clamp-1">{listing.city}</span>
+          {showTypePill && (
+            <span
+              className={cn(
+                'shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap',
+                isPerUnit
+                  ? 'bg-info-bg text-info-fg'
+                  : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300'
+              )}
+            >
+              {typeLabel}
+            </span>
+          )}
         </div>
 
         <p className="text-xs text-muted line-clamp-1">{title}</p>

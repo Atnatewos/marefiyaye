@@ -28,6 +28,7 @@ export default {
       notApproved: 'This listing is not available for booking.',
       hostInactive: 'This host is currently inactive.',
       suspended: 'This listing has been suspended.',
+      notPerUnit: 'This listing is not a per-room property',
     },
     booking: {
       notFound: 'Booking not found.',
@@ -35,6 +36,9 @@ export default {
       datesInPast: 'Check-in date cannot be in the past.',
       tooManyGuests: 'This listing cannot host that many guests.',
       statusInvalid: 'This booking cannot be updated in its current state.',
+      unitRequired: 'Please select a room before booking',
+      unitNotAllowed: 'This listing cannot be booked per room',
+      unitInactive: 'This room is not available',
     },
     payment: {
       notFound: 'Payment record not found.',

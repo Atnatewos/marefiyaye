@@ -1,8 +1,15 @@
 /**
  * English Locale — Booking Namespace (Nested Format)
  * Path: packages/shared/src/i18n/locales/en/booking.js
- * Scope: booking widget, price breakdown, payment modal, calendar strings.
+ * Scope: booking widget, price breakdown, payment modal, calendar strings,
+ * host dashboard, and the listing-creation form (host.newListing.*).
+ *
+ * New in this batch (Option C):
+ *   - host.newListing.bookingModelWholeBadge — "Whole property" badge
+ *   - host.newListing.bookingModelPerUnitBadge — "Per-unit — rooms coming soon"
+ *   - host.newListing.bookingModelPerUnitHint — hint in rates section
  */
+
 export default {
   booking: {
     calendar: {
@@ -131,6 +138,32 @@ export default {
       pendingTitle: 'Verification pending',
       pendingDesc: 'Your host profile is under review. You can list properties once an admin verifies your account.',
     },
+
+    roomManager: {
+      title: 'Rooms',
+      subtitle: '{count} room(s) configured',
+      add: 'Add room',
+      edit: 'Edit',
+      delete: 'Delete',
+      saved: 'Room saved',
+      deleted: 'Room removed',
+      empty: 'No rooms yet',
+      emptyDesc: 'Add your first room to make this listing bookable per-room.',
+      active: 'Active',
+      inactive: 'Inactive',
+      deleteConfirmTitle: 'Delete this room?',
+      deleteConfirmDesc: 'Remove "{title}" from this listing. Existing bookings remain.',
+      fieldTitleEn: 'Room name (English)',
+      fieldTitleAm: 'Room name (Amharic)',
+      fieldDescriptionEn: 'Description',
+      fieldNightlyRate: 'Nightly rate (ETB)',
+      fieldMonthlyRate: 'Monthly rate (ETB)',
+      fieldMaxGuests: 'Max guests',
+      fieldBedrooms: 'Bedrooms',
+      fieldBathrooms: 'Bathrooms',
+      fieldActive: 'Active',
+    },
+
     listings: {
       new: 'Create new listing',
       empty: 'No listings yet',
@@ -184,6 +217,13 @@ export default {
       dropAnywhere: 'Drop anywhere to add photos',
       confirmTitle: 'Publish this listing?',
       confirmDesc: '"{title}" will be submitted for admin review. You can edit it before approval.',
+
+      /* ── Booking model badges + hint (Option C) ── */
+      bookingModelWholeBadge: 'Whole property — one booking',
+      bookingModelPerUnitBadge: 'Per-unit — rooms coming soon',
+      bookingModelPerUnitHint:
+        'You are creating a multi-unit property. Room-level pricing and availability management will be enabled after your listing is approved. For now, guests book at the rates above.',
+
       field: {
         titleEn: 'Title (English)',
         titleAm: 'Title (Amharic)',

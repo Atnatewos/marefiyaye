@@ -8,9 +8,6 @@
  *   (because the frontend never needs them). Business-domain enums like
  *   roles, statuses, and property types live in `@marefiyaye/shared` and
  *   are re-exported here for a single import surface inside the API.
- *
- *   Every value in this file must be an immutable identifier — no
- *   environment-dependent values (those live in `config/env.js`).
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -19,11 +16,17 @@
 export {
   AUDIT_ACTIONS,
   ROLES,
+  ROLE_VALUES,
   USER_STATUS,
   BOOKING_STATUS,
   PAYMENT_STATUS,
   LISTING_STATUS,
   HOST_STATUS,
+  PROPERTY_TYPES,
+  PROPERTY_TYPE_VALUES,
+  BOOKING_MODELS,
+  BOOKING_MODEL_VALUES,
+  PROPERTY_TYPE_BOOKING_MODEL,
 } from '@marefiyaye/shared/constants';
 
 /* ── Cookie Names (auth session transport) ───────────────────────────────── */

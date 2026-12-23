@@ -8,12 +8,20 @@
  *   backend (apps/api) and the frontend (apps/web). No magic strings allowed
  *   in feature code — import these constants instead.
  *
- * Consumers:
- *   - apps/api : validates role/status transitions, guards routes, seeds DB
- *   - apps/web : renders badges, filters, dropdowns, admin forms
- *   - future mobile app / Telegram bot : same guarantees
+ * Booking model:
+ *   Every property type is tagged with a `booking_model`:
+ *     - 'whole_property' → guest books the entire listing as one unit
+ *     - 'per_unit'       → listing holds multiple bookable rooms/units
+ *   The map below (`PROPERTY_TYPE_BOOKING_MODEL`) is the canonical source
+ *   used by both the shared config (`features.js`) and the API service
+ *   layer to derive the booking model from a property type.
  *
- * Rule: values here must match exactly the CHECK constraints in SQL migrations.
+ * Unit categories (Phase 4 UI / Option 4):
+ *   Grouping labels for the Grouped Accordion RoomPicker. A host assigns
+ *   each room a category (Standard, Deluxe, Suite, Premium, Other) — or
+ *   leaves it null to fall into the "All Rooms" fallback section. The list
+ *   below MUST match the CHECK constraint on `listing_units.category` in
+ *   migration 031.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -36,7 +44,7 @@ export const USER_STATUS = Object.freeze({
 
 export const USER_STATUS_VALUES = Object.freeze(Object.values(USER_STATUS));
 
-/* ── Rent Modes (core product duality) ───────────────────────────────────── */
+/* ── Rent Modes ──────────────────────────────────────────────────────────── */
 export const RENT_MODES = Object.freeze({
   ALL: 'all',
   SHORT: 'short',
@@ -45,17 +53,118 @@ export const RENT_MODES = Object.freeze({
 
 export const RENT_MODE_VALUES = Object.freeze(Object.values(RENT_MODES));
 
+/* ── Booking Models ──────────────────────────────────────────────────────── */
+export const BOOKING_MODELS = Object.freeze({
+  WHOLE_PROPERTY: 'whole_property',
+  PER_UNIT: 'per_unit',
+});
+
+export const BOOKING_MODEL_VALUES = Object.freeze(Object.values(BOOKING_MODELS));
+
+/* ── Unit Categories (Room tier grouping) ────────────────────────────────── */
+/**
+ * Categories used by the public RoomPicker to group rooms into tiers.
+ * Matches the CHECK constraint on `listing_units.category` in migration 031.
+ *
+ * Hosts assign categories via RoomManager. The RoomPicker renders one
+ * accordion section per category; rooms with a null category fall into a
+ * single "All Rooms" section at the end.
+ */
+export const UNIT_CATEGORIES = Object.freeze({
+  STANDARD: 'Standard',
+  DELUXE: 'Deluxe',
+  SUITE: 'Suite',
+  PREMIUM: 'Premium',
+  OTHER: 'Other',
+});
+
+export const UNIT_CATEGORY_VALUES = Object.freeze(Object.values(UNIT_CATEGORIES));
+
 /* ── Property Types ──────────────────────────────────────────────────────── */
+/**
+ * Every supported property type. Values must match the `property_type`
+ * CHECK constraint on the listings table — see migration 003 and the
+ * extended migration 030 for the full list of values.
+ */
 export const PROPERTY_TYPES = Object.freeze({
+  /* Residential — single-unit */
   APARTMENT: 'Apartment',
   VILLA: 'Villa',
-  GUEST_HOUSE: 'Guest House',
   CONDO: 'Condo',
   STUDIO: 'Studio',
   TOWNHOUSE: 'Townhouse',
+  BUNGALOW: 'Bungalow',
+  COTTAGE: 'Cottage',
+  CABIN: 'Cabin',
+  PENTHOUSE: 'Penthouse',
+  LOFT: 'Loft',
+  FARMHOUSE: 'Farmhouse',
+  CHALET: 'Chalet',
+
+  /* Traditional / cultural — single-unit */
+  TRADITIONAL_HOUSE: 'Traditional House',
+  TUKUL: 'Tukul',
+  GOJJO: 'Gojjo',
+
+  /* Commercial — single-unit, long-term */
+  OFFICE_SPACE: 'Office Space',
+  SHOP: 'Shop',
+  WAREHOUSE: 'Warehouse',
+  COWORKING_SPACE: 'Co-working Space',
+
+  /* Hospitality — multi-unit */
+  HOTEL: 'Hotel',
+  MOTEL: 'Motel',
+  RESORT: 'Resort',
+  LODGE: 'Lodge',
+  PENSION: 'Pension',
+  HOSTEL: 'Hostel',
+  GUEST_HOUSE: 'Guest House',
+  BED_AND_BREAKFAST: 'Bed & Breakfast',
 });
 
 export const PROPERTY_TYPE_VALUES = Object.freeze(Object.values(PROPERTY_TYPES));
+
+/**
+ * Canonical mapping from property type → booking model.
+ * Single source of truth used by features.js + listing.service.js.
+ */
+export const PROPERTY_TYPE_BOOKING_MODEL = Object.freeze({
+  /* Residential — whole property */
+  Apartment: BOOKING_MODELS.WHOLE_PROPERTY,
+  Villa: BOOKING_MODELS.WHOLE_PROPERTY,
+  Condo: BOOKING_MODELS.WHOLE_PROPERTY,
+  Studio: BOOKING_MODELS.WHOLE_PROPERTY,
+  Townhouse: BOOKING_MODELS.WHOLE_PROPERTY,
+  Bungalow: BOOKING_MODELS.WHOLE_PROPERTY,
+  Cottage: BOOKING_MODELS.WHOLE_PROPERTY,
+  Cabin: BOOKING_MODELS.WHOLE_PROPERTY,
+  Penthouse: BOOKING_MODELS.WHOLE_PROPERTY,
+  Loft: BOOKING_MODELS.WHOLE_PROPERTY,
+  Farmhouse: BOOKING_MODELS.WHOLE_PROPERTY,
+  Chalet: BOOKING_MODELS.WHOLE_PROPERTY,
+
+  /* Traditional — whole property */
+  'Traditional House': BOOKING_MODELS.WHOLE_PROPERTY,
+  Tukul: BOOKING_MODELS.WHOLE_PROPERTY,
+  Gojjo: BOOKING_MODELS.WHOLE_PROPERTY,
+
+  /* Commercial — whole property */
+  'Office Space': BOOKING_MODELS.WHOLE_PROPERTY,
+  Shop: BOOKING_MODELS.WHOLE_PROPERTY,
+  Warehouse: BOOKING_MODELS.WHOLE_PROPERTY,
+  'Co-working Space': BOOKING_MODELS.WHOLE_PROPERTY,
+
+  /* Hospitality — per unit */
+  Hotel: BOOKING_MODELS.PER_UNIT,
+  Motel: BOOKING_MODELS.PER_UNIT,
+  Resort: BOOKING_MODELS.PER_UNIT,
+  Lodge: BOOKING_MODELS.PER_UNIT,
+  Pension: BOOKING_MODELS.PER_UNIT,
+  Hostel: BOOKING_MODELS.PER_UNIT,
+  'Guest House': BOOKING_MODELS.PER_UNIT,
+  'Bed & Breakfast': BOOKING_MODELS.PER_UNIT,
+});
 
 /* ── Amenities ───────────────────────────────────────────────────────────── */
 export const AMENITIES = Object.freeze({
@@ -131,41 +240,33 @@ export const PAYMENT_METHOD_VALUES = Object.freeze(Object.values(PAYMENT_METHODS
 
 /* ── Notification Types ──────────────────────────────────────────────────── */
 export const NOTIFICATION_TYPES = Object.freeze({
-  /* Booking lifecycle */
   BOOKING_CREATED: 'booking_created',
   BOOKING_CONFIRMED: 'booking_confirmed',
   BOOKING_CANCELLED: 'booking_cancelled',
   BOOKING_COMPLETED: 'booking_completed',
 
-  /* Payment lifecycle */
   PAYMENT_SUBMITTED: 'payment_submitted',
   PAYMENT_VERIFIED: 'payment_verified',
   PAYMENT_REJECTED: 'payment_rejected',
 
-  /* Listing lifecycle */
   LISTING_APPROVED: 'listing_approved',
   LISTING_REJECTED: 'listing_rejected',
 
-  /* Host lifecycle */
   HOST_VERIFIED: 'host_verified',
   HOST_REJECTED: 'host_rejected',
 
-  /* Viewing lifecycle */
   VIEWING_REQUESTED: 'viewing_requested',
   VIEWING_CONFIRMED: 'viewing_confirmed',
   VIEWING_CANCELLED: 'viewing_cancelled',
 
-  /* Lease lifecycle */
   LEASE_APPLICATION_RECEIVED: 'lease_application_received',
   LEASE_APPROVED: 'lease_approved',
   LEASE_REJECTED: 'lease_rejected',
 
-  /* Admin alerts (pending work in queues) */
   ADMIN_PAYMENT_PENDING: 'admin_payment_pending',
   ADMIN_LISTING_PENDING: 'admin_listing_pending',
   ADMIN_HOST_PENDING: 'admin_host_pending',
 
-  /* Platform-level */
   BROADCAST: 'broadcast',
   SYSTEM: 'system',
 });

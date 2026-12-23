@@ -11,8 +11,19 @@
  *   Lists are stored as arrays of objects so each item carries its own
  *   English + Amharic labels and an optional icon key. Admins can extend
  *   the list without a code change.
+ *
+ * Property type entries now carry `booking_model` — the read-only field
+ * indicating whether the type represents a whole-property booking or a
+ * multi-unit (hotel / guest house) property. The canonical mapping lives in
+ * `@marefiyaye/shared/constants` (`PROPERTY_TYPE_BOOKING_MODEL`) and every
+ * entry below mirrors it.
  * ─────────────────────────────────────────────────────────────────────────────
  */
+
+import {
+  BOOKING_MODELS,
+  PROPERTY_TYPE_BOOKING_MODEL,
+} from '../../constants.js';
 
 /* ── Default data lists (seeded on first run, overridable via admin) ─────── */
 
@@ -31,13 +42,68 @@ export const DEFAULT_AMENITIES = Object.freeze([
   { value: 'water_tank', icon: 'droplet', label_en: 'Water Reserve Tank', label_am: 'የውሃ ማጠራቀሚያ' },
 ]);
 
+/**
+ * Helper — build a property-type entry with its derived `booking_model`.
+ *
+ * @param {string} value
+ * @param {string} label_en
+ * @param {string} label_am
+ * @returns {{ value: string, label_en: string, label_am: string, booking_model: string }}
+ */
+function pt(value, label_en, label_am) {
+  return {
+    value,
+    label_en,
+    label_am,
+    booking_model: PROPERTY_TYPE_BOOKING_MODEL[value] || BOOKING_MODELS.WHOLE_PROPERTY,
+  };
+}
+
+/**
+ * Full list of property types. Booking model per type derives from
+ * `PROPERTY_TYPE_BOOKING_MODEL` in `constants.js` so the two never drift.
+ *
+ * Ordering is intentional:
+ *   1. Residential (whole property) — most common first
+ *   2. Traditional / cultural (whole property)
+ *   3. Commercial (whole property, long-term)
+ *   4. Hospitality (per-unit) — multi-room
+ */
 export const DEFAULT_PROPERTY_TYPES = Object.freeze([
-  { value: 'Apartment', label_en: 'Apartment', label_am: 'አፓርታማ' },
-  { value: 'Villa', label_en: 'Villa', label_am: 'ቪላ' },
-  { value: 'Guest House', label_en: 'Guest House', label_am: 'እንግዳ ማረፊያ' },
-  { value: 'Condo', label_en: 'Condo', label_am: 'ኮንዶሚኒየም' },
-  { value: 'Studio', label_en: 'Studio', label_am: 'ስቱዲዮ' },
-  { value: 'Townhouse', label_en: 'Townhouse', label_am: 'ታውንሃውስ' },
+  /* ── Residential — whole property ── */
+  pt('Apartment',          'Apartment',          'አፓርታማ'),
+  pt('Villa',              'Villa',              'ቪላ'),
+  pt('Condo',              'Condo',              'ኮንዶሚኒየም'),
+  pt('Studio',             'Studio',             'ስቱዲዮ'),
+  pt('Townhouse',          'Townhouse',          'ታውንሃውስ'),
+  pt('Bungalow',           'Bungalow',           'ባንጋሎ'),
+  pt('Cottage',            'Cottage',            'ትንሽ ቤት'),
+  pt('Cabin',              'Cabin',              'ካቢን'),
+  pt('Penthouse',          'Penthouse',          'ፔንትሃውስ'),
+  pt('Loft',               'Loft',               'ሎፍት'),
+  pt('Farmhouse',          'Farmhouse',          'የእርሻ ቤት'),
+  pt('Chalet',             'Chalet',             'ቻሌት'),
+
+  /* ── Traditional / cultural — whole property ── */
+  pt('Traditional House',  'Traditional House',  'ባህላዊ ቤት'),
+  pt('Tukul',              'Tukul',              'ቱኩል'),
+  pt('Gojjo',              'Gojjo',              'ጎጆ'),
+
+  /* ── Commercial — whole property, long-term ── */
+  pt('Office Space',       'Office Space',       'የቢሮ ቦታ'),
+  pt('Shop',               'Shop / Retail',      'ሱቅ'),
+  pt('Warehouse',          'Warehouse',          'መጋዘን'),
+  pt('Co-working Space',   'Co-working Space',   'የጋራ የሥራ ቦታ'),
+
+  /* ── Hospitality — per-unit (multi-room) ── */
+  pt('Hotel',              'Hotel',              'ሆቴል'),
+  pt('Motel',              'Motel',              'ሞቴል'),
+  pt('Resort',             'Resort',             'ሪዞርት'),
+  pt('Lodge',              'Lodge',              'ሎጅ'),
+  pt('Pension',            'Pension',            'ፔንሲዮን'),
+  pt('Hostel',             'Hostel',             'ሆስቴል'),
+  pt('Guest House',        'Guest House',        'እንግዳ ማረፊያ'),
+  pt('Bed & Breakfast',    'Bed & Breakfast',    'አልጋ እና ቁርስ'),
 ]);
 
 /* ── Schema ──────────────────────────────────────────────────────────────── */
@@ -163,8 +229,11 @@ export default [
   },
 
   /**
-   * Property types list. Every entry is `{ value, label_en, label_am }`.
+   * Property types list. Every entry is
+   * `{ value, label_en, label_am, booking_model }`.
    * `value` is what gets stored on the listing row.
+   * `booking_model` is one of 'whole_property' | 'per_unit' — read-only,
+   * derived from `PROPERTY_TYPE_BOOKING_MODEL` in `constants.js`.
    */
   {
     key: 'features.property_types_list',
@@ -182,7 +251,9 @@ export default [
           t &&
           typeof t.value === 'string' &&
           typeof t.label_en === 'string' &&
-          typeof t.label_am === 'string'
+          typeof t.label_am === 'string' &&
+          typeof t.booking_model === 'string' &&
+          Object.values(BOOKING_MODELS).includes(t.booking_model)
       ),
   },
 ];
